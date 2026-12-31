@@ -28,7 +28,7 @@
 +       WORKING-STORAGE SECTION.
 +       01 REQUEST-BLOCK.
 +          05 ROUTE-MODE PIC X.
-+          05 METHOD-ID PIC X.
++          05 IN-VERB PIC X.
 +          05 ENDPOINT PIC X(2048).
 +          05 OPTIONS-IN PIC X(4).
 +          05 TIME-NOW PIC 9(15).
@@ -45,7 +45,7 @@
 +               ACCEPT PARAMS ON EXCEPTION EXIT PERFORM END-ACCEPT
 +               INITIALIZE REQUEST-BLOCK
 +               MOVE PARAMS(1:1) TO ROUTE-MODE
-+               MOVE PARAMS(2:1) TO METHOD-ID
++               MOVE PARAMS(2:1) TO IN-VERB
 +               MOVE PARAMS(3:4) TO OPTIONS-IN
 +               MOVE 1 TO PAGE-LIMIT
 +               IF ROUTE-MODE = "I"
