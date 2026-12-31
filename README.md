@@ -1,35 +1,19 @@
-# cobserve
+# Cobserve
 
-PostgreSQL-backed observability platform for COBOL applications.
+Experimental PostgreSQL-backed trace storage and inspection for COBOLverse. This branch is under active review and is not production ready.
 
-**Design review** · No product release yet. The executable and test scores in this branch belong to the inherited Luhn example. Do not deploy it as cobserve.
+The ingestion process accepts a restricted, privacy-filtered OTLP/HTTP JSON projection. The read process serves an authenticated search and waterfall UI. The static Pages explorer uses a synthetic cross-language capture and has no live backend connection.
 
-[![CI](https://github.com/cobolverse/cobserve/actions/workflows/ci.yml/badge.svg)](https://github.com/cobolverse/cobserve/actions/workflows/ci.yml)
-[![Security](https://github.com/cobolverse/cobserve/actions/workflows/security.yml/badge.svg)](https://github.com/cobolverse/cobserve/actions/workflows/security.yml)
+## Current status
 
-## First milestone
+GnuCOBOL 3.2 unit, seeded property and mutation tests pass. A local test sent nested COBOL spans through Cobcollect to PostgreSQL and retrieved them through the authenticated API. Java, COBOL and Python trace relationships were also captured. Full validation still fails because inherited agent evaluation tasks reference retired sample code. Compose has not passed a clean health-checked startup. The approved store specification remains proposed because its full acceptance suite is incomplete. Do not use for production or sensitive data.
 
-Inspect a stored trace through a live waterfall backed by transactional PostgreSQL storage.
+See [trace-store specification](specs/proposed/trace-store/SPEC.md) for the intended contract. All limits, shutdown behavior, recovery guarantees and security requirements remain under verification.
 
-[Proposed contract](specs/proposed/trace-store/SPEC.md) · [Components and interfaces](specs/proposed/trace-store/DESIGN.md) · [Acceptance cases](specs/proposed/trace-store/TEST-CASES.md)
+## Development
 
-The owner reviews the scope, dependencies and interface retirement before implementation. See [the approval process](specs/README.md). Source, architecture manifest and tests change together in a later PR.
+Install GnuCOBOL 3.2, a C compiler, libpq, libmicrohttpd, OpenSSL, Python with PyYAML and jsonschema, and ShellCheck. Run `make build`, `make test`, `make validate`, and `FULL=1 make validate`. PostgreSQL integration requires an isolated disposable PostgreSQL 16 cluster and `scripts/migrate.sh`. Browser checks additionally require Chrome and Playwright.
 
-## Check this branch
+The `compose.yaml` deployment is experimental. Generated credentials are local secrets and must not be committed. The supplied allowlist contains only example names.
 
-Use the devcontainer or GnuCOBOL 3.2, Python 3.10+ with PyYAML and jsonschema, ShellCheck, Bash, Git and Make. These commands verify the repository and its inherited sample.
-
-```sh
-make setup
-make check-specs
-make validate
-FULL=1 make validate
-```
-
-## Related work
-
-[cobinstrument](https://github.com/cobolverse/cobinstrument) generates calls to [cobotel](https://github.com/cobolverse/cobotel). The SDK can target an existing backend or [cobcollect](https://github.com/cobolverse/cobcollect). The collector can write files or forward to [cobserve](https://github.com/cobolverse/cobserve). These links describe the proposed integration.
-
-[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
-
-[Interactive Pages proposal](specs/proposed/interactive-pages/SPEC.md) · [Integration evidence and roadmap](docs/FIRST-TRACE.md)
+[SDK](https://github.com/cobolverse/cobotel) · [instrumenter](https://github.com/cobolverse/cobinstrument) · [collector](https://github.com/cobolverse/cobcollect)

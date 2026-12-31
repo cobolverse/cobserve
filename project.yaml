@@ -59,11 +59,16 @@ architecture:
       kind: main
       description: The command-line program. Reads stdin, writes stdout.
       depends_on: [lib, copybooks]
+    - name: pages
+      path: site/state
+      kind: subprogram
+      description: Browser replay logic.
+      depends_on: []
     - name: tests
       path: tests
       kind: test
       description: Unit (cutlass), property and golden tests.
-      depends_on: [lib, app, copybooks]
+      depends_on: [lib, app, copybooks, pages]
 
   constraints:
     - rule: no_dependency
@@ -80,22 +85,13 @@ architecture:
       reason: Structured code only, so paragraphs can be tested alone.
 
   entry_points:
-    - program: CARDCHK
+    - program: COBSERVE
       component: app
-      binary: build/cardchk
+      binary: build/cobserve
 
 # Public interfaces. Changing a stable one is a breaking change: it needs a
 # spec in specs/proposed/, the owners' approval and a major version bump.
-interfaces:
-  - name: LUHNCHK
-    kind: call
-    record: src/copy/LUHNREC.cpy
-    spec: specs/implemented/luhn-check/SPEC.md
-    stability: stable
-  - name: cardchk
-    kind: cli
-    spec: specs/implemented/cardchk-cli/SPEC.md
-    stability: stable
+interfaces: []  # Experimental interfaces remain under approved proposals.
 
 quality:
   warnings_are_errors: true      # cobc -Wall -Werror

@@ -110,7 +110,7 @@ clean: ## remove build output
 .PHONY: replay site-test integration
 replay: ## compare 5000 GnuCOBOL replay states with cobgl (Node 24)
 	@mkdir -p build
-	$(COBC) -x $(COBFLAGS) -o build/checkreplay tests/browser/check.cbl site/state/REPLAY.cob
+	$(COBC) -x $(COBFLAGS) -o build/checkreplay tests/browser/CHECKREPLAY.cbl site/state/REPLAY.cob
 	node tests/browser/replay.mjs
 site-test: replay ## desktop, mobile and software fallback
 	node tests/browser/site.cjs

@@ -4,6 +4,7 @@ graph TD
     copybooks["copybooks<br/><small>src/copy</small>"]
     lib["lib<br/><small>src/lib</small>"]
     app["app<br/><small>src/app</small>"]
+    pages["pages<br/><small>site/state</small>"]
     tests["tests<br/><small>tests</small>"]
     lib --> copybooks
     app --> lib
@@ -11,4 +12,5 @@ graph TD
     tests --> lib
     tests --> app
     tests --> copybooks
+    tests --> pages
     lib -. forbidden .-x app
