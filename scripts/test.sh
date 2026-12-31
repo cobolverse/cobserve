@@ -50,17 +50,10 @@ run_unit() {
 
 run_property() {
   local start=$SECONDS
-  # shellcheck disable=SC2086 # COBFLAGS is a list of flags
-  if $COBC -x $COBFLAGS $TEST_COBFLAGS -I src/copy -o build/bin/luhnprop \
-       tests/property/LUHNPROP.cbl src/lib/LUHNCHK.cbl; then
-    if ./build/bin/luhnprop; then
-      record property 1 0 $((SECONDS - start))
-    else
-      record property 0 1 $((SECONDS - start))
-    fi
+  if make -s build/cvtime && python3 tests/property/check.py; then
+    record property 1 0 "$((SECONDS - start))"
   else
-    echo "property: does not compile"
-    record property 0 1 $((SECONDS - start))
+    record property 0 1 "$((SECONDS - start))"
   fi
 }
 
@@ -68,7 +61,7 @@ run_property() {
 # writes files can't pass by accident because of a previous run.
 run_golden() {
   local start=$SECONDS passed=0 failed=0 root=$PWD
-  if ! make --no-print-directory -s build; then
+  if ! make --no-print-directory -s build/cvtime; then
     record golden 0 1 0
     return
   fi
@@ -78,7 +71,7 @@ run_golden() {
     [ -f "tests/golden/$name.rc" ] && want_rc=$(cat "tests/golden/$name.rc")
     dir=$root/build/golden/$name
     mkdir -p "$dir"
-    (cd "$dir" && "$root/build/cardchk" < "$root/$input" > out.txt 2> err.txt)
+    (cd "$dir" && "$root/build/cvtime" < "$root/$input" > out.txt 2> err.txt)
     got_rc=$?
     if diff -u "tests/golden/$name.out" "$dir/out.txt" > "$dir/diff.txt" \
         && [ "$got_rc" = "$want_rc" ]; then

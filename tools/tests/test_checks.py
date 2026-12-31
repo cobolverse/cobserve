@@ -58,39 +58,39 @@ class ArchitectureTest(RepoCopy):
         self.assertEqual(self.errors(), [])
 
     def test_lib_calling_app_is_caught(self):
-        self.append_to("src/lib/LUHNCHK.cbl",
-                       '       EXTRA-STEP.\n           CALL "CARDCHK".\n')
+        self.append_to("src/lib/CVTIME.cbl",
+                       '       EXTRA-STEP.\n           CALL "COBSERVE".\n')
         errs = "\n".join(self.errors())
         self.assertIn("lib depends on app", errs)
         self.assertIn("cannot depend on app", errs)
 
     def test_display_in_lib_is_caught(self):
-        self.append_to("src/lib/LUHNCHK.cbl",
+        self.append_to("src/lib/CVTIME.cbl",
                        '       EXTRA-STEP.\n           DISPLAY "HI".\n')
         self.assertTrue(any("DISPLAY is not allowed in lib" in e
                             for e in self.errors()))
 
     def test_go_to_is_caught(self):
-        self.append_to("src/app/CARDCHK.cbl",
+        self.append_to("src/app/COBSERVE.cbl",
                        "       EXTRA-STEP.\n           GO TO MAIN-LOGIC.\n")
         self.assertTrue(any("GO TO" in e for e in self.errors()))
 
     def test_unknown_copybook_is_caught(self):
-        self.append_to("src/app/CARDCHK.cbl", "       COPY NOSUCH.\n")
+        self.append_to("src/app/COBSERVE.cbl", "       COPY NOSUCH.\n")
         self.assertTrue(any("COPY NOSUCH" in e for e in self.errors()))
 
     def test_file_outside_components_is_caught(self):
         (self.tmp / "src/stray").mkdir()
-        shutil.copy2(self.tmp / "src/lib/LUHNCHK.cbl",
+        shutil.copy2(self.tmp / "src/lib/CVTIME.cbl",
                      self.tmp / "src/stray/OTHER.cbl")
         self.assertTrue(any("belongs to no component" in e
                             for e in self.errors()))
 
     def test_text_in_literals_and_comments_is_ignored(self):
-        self.append_to("src/lib/LUHNCHK.cbl",
-                       '      * DISPLAY "X" and CALL "CARDCHK" in a comment\n'
+        self.append_to("src/lib/CVTIME.cbl",
+                       '      * DISPLAY "X" and CALL "COBSERVE" in a comment\n'
                        '       EXTRA-STEP.\n'
-                       '           MOVE "DISPLAY GO TO" TO LUHN-OP.\n')
+                       '           MOVE "DISPLAY GO TO" TO CV-STATUS.\n')
         self.assertEqual(self.errors(), [])
 
     def test_cycle_detection(self):
@@ -139,19 +139,19 @@ class LintTest(unittest.TestCase):
 
 class MutateTest(unittest.TestCase):
     def test_mutants_cover_every_operator(self):
-        ms = mutate.mutants_for(ROOT / "src/lib/LUHNCHK.cbl")
+        ms = mutate.mutants_for(ROOT / "src/lib/CVTIME.cbl")
         self.assertTrue({"ROR", "AOR", "LIT", "DEL", "LCR"}
                         <= {m.operator for m in ms})
 
     def test_mutants_never_touch_literals_or_comments(self):
-        for m in mutate.mutants_for(ROOT / "src/lib/LUHNCHK.cbl"):
+        for m in mutate.mutants_for(ROOT / "src/lib/CVTIME.cbl"):
             before = cobol.blank_strings(m.before[7:])
             after = cobol.blank_strings(m.after[7:])
             self.assertNotEqual(before, after, m.key)
             self.assertFalse(m.before.lstrip().startswith("*"), m.key)
 
     def test_keys_are_line_independent(self):
-        for m in mutate.mutants_for(ROOT / "src/lib/LUHNCHK.cbl"):
+        for m in mutate.mutants_for(ROOT / "src/lib/CVTIME.cbl"):
             self.assertNotIn(f":{m.line}:", m.key)
             self.assertTrue(m.paragraph, m.key)
 
@@ -191,7 +191,7 @@ class PullRequestTest(unittest.TestCase):
     def test_protected_paths(self):
         prot = project.load()["protected_paths"]
         hits = check_pr.protected_hits(
-            [".github/workflows/ci.yml", "src/lib/LUHNCHK.cbl",
+            [".github/workflows/ci.yml", "src/lib/CVTIME.cbl",
              "project.yaml", "tools/mutate.py"], prot)
         self.assertEqual([f for f, _ in hits],
                          [".github/workflows/ci.yml", "project.yaml",
@@ -217,7 +217,7 @@ class GuardHookTest(unittest.TestCase):
 
     def test_allows_source_edit(self):
         ev = {"tool_name": "Write", "tool_input": {
-            "file_path": str(ROOT / "src/lib/LUHNCHK.cbl")}}
+            "file_path": str(ROOT / "src/lib/CVTIME.cbl")}}
         self.assertEqual(self.run_guard(ev), 0)
 
     def test_blocks_shell_writes(self):

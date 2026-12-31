@@ -6,10 +6,10 @@ COBC     ?= cobc
 COBFLAGS ?= -Wall -Werror
 PYTHON   ?= python3
 # GnuCOBOL's default C flags repeat -D_FORTIFY_SOURCE and gcc warns about it.
-export COB_CFLAGS ?= -pipe
+export COB_CFLAGS ?= -pipe -std=gnu17
 
-BIN      := build/cardchk
-APP_SRC  := src/app/CARDCHK.cbl
+BIN      := build/cobserve
+APP_SRC  := src/app/COBSERVE.cbl
 LIB_SRC  := $(wildcard src/lib/*.cbl)
 COPYBOOK := $(wildcard src/copy/*.cpy)
 
@@ -27,11 +27,18 @@ help: ## list the targets
 setup: ## check the toolchain, install what's missing (idempotent)
 	@scripts/setup.sh
 
-build: $(BIN) ## compile build/cardchk
+build: $(BIN) ## compile build/cobserve
 
-$(BIN): $(APP_SRC) $(LIB_SRC) $(COPYBOOK)
+$(BIN): $(APP_SRC) $(LIB_SRC) $(COPYBOOK) build/transport.o src/app/CVROUTE.cbl
+	$(COBC) -x $(COBFLAGS) -I src/copy -o $@ $(APP_SRC) src/app/CVROUTE.cbl $(LIB_SRC) build/transport.o -lmicrohttpd -lpq -lcrypto
+
+build/transport.o: src/transport/transport.c
 	@mkdir -p build
-	$(COBC) -x $(COBFLAGS) -I src/copy -o $@ $(APP_SRC) $(LIB_SRC)
+	$(CC) -std=gnu17 -Wall -Wextra -Werror -O2 -c $< -o $@
+
+build/cvtime: tests/property/CVCHECK.cbl $(LIB_SRC) $(COPYBOOK)
+	@mkdir -p build
+	$(COBC) -x $(COBFLAGS) --debug -I src/copy -o $@ $< $(LIB_SRC)
 
 test: ## every test suite: unit, property, golden
 	@scripts/test.sh
