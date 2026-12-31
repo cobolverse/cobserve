@@ -14,3 +14,5 @@ All notable changes to this project are documented here. The format is
 
 - Created from cobolverse/cob_template.
 - Proposed [trace-store](specs/proposed/trace-store/SPEC.md) for human review.
+
+- Proposed a static [interactive site](specs/proposed/interactive-pages/SPEC.md) for review.

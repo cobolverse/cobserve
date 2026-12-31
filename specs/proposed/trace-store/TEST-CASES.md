@@ -66,3 +66,5 @@ Run all CARS checks plus real PostgreSQL integration, official OTLP decoder
 comparison, replayable malformed-input fuzzing and browser tests. Mutation
 and coverage evidence must name the actual product revision. A green
 template build alone supplies none of this evidence.
+
+For the Java and Python case use an official Collector to bridge protobuf to OTLP/HTTP JSON if needed. Supply authenticated headers in the private environment. Use manual SDK context propagation in COBOL and matching allowlists at both receiver and store.

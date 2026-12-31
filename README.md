@@ -31,3 +31,5 @@ FULL=1 make validate
 [cobinstrument](https://github.com/cobolverse/cobinstrument) generates calls to [cobotel](https://github.com/cobolverse/cobotel). The SDK can target an existing backend or [cobcollect](https://github.com/cobolverse/cobcollect). The collector can write files or forward to [cobserve](https://github.com/cobolverse/cobserve). These links describe the proposed integration.
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
+
+[Interactive Pages proposal](specs/proposed/interactive-pages/SPEC.md) · [Integration evidence and roadmap](docs/FIRST-TRACE.md)
