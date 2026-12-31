@@ -1,10 +1,10 @@
-# cob_template
+# cobserve
 
 **The cobolverse repository template: easy for an AI to understand, hard for
 an AI to break, and straightforward for an AI to prove its changes correct.**
 
-[![CI](https://github.com/cobolverse/cob_template/actions/workflows/ci.yml/badge.svg)](https://github.com/cobolverse/cob_template/actions/workflows/ci.yml)
-[![Security](https://github.com/cobolverse/cob_template/actions/workflows/security.yml/badge.svg)](https://github.com/cobolverse/cob_template/actions/workflows/security.yml)
+[![CI](https://github.com/cobolverse/cobserve/actions/workflows/ci.yml/badge.svg)](https://github.com/cobolverse/cobserve/actions/workflows/ci.yml)
+[![Security](https://github.com/cobolverse/cobserve/actions/workflows/security.yml/badge.svg)](https://github.com/cobolverse/cobserve/actions/workflows/security.yml)
 
 An agent that clones a repository made from this template can, without anyone
 explaining anything:
@@ -22,7 +22,7 @@ only written down.
 ## Make a new repository from this template
 
 ```sh
-gh repo create cobolverse/<name> --template cobolverse/cob_template --public --clone
+gh repo create cobolverse/<name> --template cobolverse/cobserve --public --clone
 cd <name>
 scripts/init-project.sh <name> "One line about it"
 make setup && make validate
