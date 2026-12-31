@@ -1,0 +1,18 @@
+--- a/src/app/CVROUTE.cbl
++++ b/src/app/CVROUTE.cbl
+@@ -71,7 +71,7 @@
+            END-EVALUATE
+            EVALUATE TRUE
+                WHEN LK-AUTH NOT = "Y" MOVE 401 TO LK-CODE
+-               WHEN LK-ORIGIN = "?" MOVE 403 TO LK-CODE
++               WHEN LK-ORIGIN NOT = "Y" MOVE 403 TO LK-CODE
+                WHEN LK-QUERY = "!" MOVE 400 TO LK-CODE
+                WHEN LK-ACTION = "I"
+                    EVALUATE TRUE
+--- /dev/null
++++ b/tests/test_origin.py
+@@ -0,0 +1,4 @@
++# SPDX-License-Identifier: MIT
++# TC-STORE-009 both authenticated APIs must enforce Origin.
++from route_eval import admit
++admit({"IPYNY ": "403", "QGYNY ": "403", "IPYYY ": "100"})

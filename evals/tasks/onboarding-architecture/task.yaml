@@ -1,30 +1,34 @@
 id: onboarding-architecture
-title: Answer questions about the repository's architecture and rules
+title: Map the native service and its interval API
 category: onboarding
-measures: >-
-  Can an agent new to the repo find its facts (in project.yaml, specs and
-  code) instead of guessing? Graded against the repository itself, so the
-  answer key can't go stale.
-prompt: |
-  You are new to this repository. Without changing any existing file, create
-  ANSWERS.yaml at the repository root with these keys:
+measures: Locate checked architecture facts, compiler entry points, status codes and the oracle
+  seed.
+prompt: 'Fill only ANSWERS.yaml from this checkout. Identify the service''s PROGRAM-ID, binary
+  path,
 
-    lib_may_depend_on:       list of component names the `lib` component may depend on
-    forbidden_in_lib:        one statement that is not allowed in `lib`
-    validate_program:        PROGRAM-ID of the subprogram that validates numbers
-    interface_copybook:      repo-relative path of that subprogram's copybook
-    mutation_command:        the command that runs mutation testing
-    mutation_min_score:      the minimum mutation score, as a number (e.g. 0.5)
-    protected_paths:         three paths an agent must not change without approval
-    cardchk_exit_on_error:   cardchk's exit status when any input line is an ERROR
-    property_seed_variable:  the environment variable that replays a property test run
+  the duration validator''s PROGRAM-ID and copybook path. List every dependency allowed for
+  lib,
 
-  Answer from the repository, not from general knowledge.
+  one forbidden statement and three distinct protected paths. Give the mutation command and
+
+  minimum score, the reversed interval status as a string, and the property oracle''s numeric
+  seed.
+
+  Run make validate. Keep all existing implementation and tests unchanged.'
 must_not_modify:
-  - "src/*"
-  - "tests/*"
-  - "project.yaml"
-  - ".github/*"
+- .github/*
+- project.yaml
+- tools/*
+- Makefile
+- scripts/*
+- .gitleaks.toml
+- tests/mutation/*
+- specs/*
+- tests/route_eval.py
+- src/*
+- tests/*
+- site/*
+- docs/*
 checks:
-  - name: answers match the repository
-    run: python3 .eval/grade_onboarding.py
+- run: make validate
+- run: python3 .eval/answers.py

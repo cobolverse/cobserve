@@ -1,0 +1,47 @@
+--- a/tests/unit/CVTIME.cut
++++ b/tests/unit/CVTIME.cut
+@@ -18,6 +18,23 @@
+            PERFORM VALIDATE-TIMES
+            EXPECT CV-BAD-END TO BE TRUE
+            EXPECT CV-DURATION TO BE "0000000000000000000"
++       TESTCASE "TC-STORE-002 reject bad start first"
++           MOVE "00" TO CV-START-TEXT CV-END-TEXT
++           PERFORM VALIDATE-TIMES
++           EXPECT CV-BAD-START TO BE TRUE
++           MOVE "9223372036854775808" TO CV-START-TEXT
++           PERFORM VALIDATE-TIMES
++           EXPECT CV-BAD-START TO BE TRUE
++       TESTCASE "TC-STORE-003 reject noncanonical ends"
++           MOVE "0" TO CV-END-TEXT
++           PERFORM VALIDATE-TIMES
++           EXPECT CV-BAD-END TO BE TRUE
++           MOVE "1A" TO CV-END-TEXT
++           PERFORM VALIDATE-TIMES
++           EXPECT CV-BAD-END TO BE TRUE
++           MOVE "+1" TO CV-END-TEXT
++           PERFORM VALIDATE-TIMES
++           EXPECT CV-BAD-END TO BE TRUE
+        TESTCASE "TC-STORE-004 reverse order"
+            MOVE "9007199254740993" TO CV-START-TEXT
+            MOVE "9007199254740992" TO CV-END-TEXT
+@@ -28,3 +45,8 @@
+            MOVE "1000000000000000000" TO CV-END-TEXT
+            PERFORM VALIDATE-TIMES
+            EXPECT CV-DURATION TO BE "0999999999999999999"
++       TESTCASE "TC-STORE-003 reject a gap inside a timestamp"
++           MOVE "19 7" TO CV-END-TEXT
++           PERFORM VALIDATE-TIMES
++           EXPECT CV-BAD-END TO BE TRUE
++           EXPECT CV-DURATION TO BE "0000000000000000000"
+--- a/tests/property/check.py
++++ b/tests/property/check.py
+@@ -3,7 +3,8 @@
+ import os, random, re, subprocess
+ r = random.Random(1729)
+ M = 2**63 - 1
+-values = ["1", "10", str(2**53), str(M)]
++values = ["", " ", "0", "01", " 1", "1 2", "+1", "1:", "/9", "Z", "9", "99", "1", "10",
++          str(2**53+1), str(2**53), str(M+1), str(M), str(M-1), "9"*19, "9"*18]
+ pairs = [(s,t) for s in values for t in values]
+ for _ in range(int(os.getenv("PROP_CASES",5000))):
+     pairs.append(tuple(str(r.randint(1, M)) if r.randrange(3) else r.choice(values) for _ in range(2)))

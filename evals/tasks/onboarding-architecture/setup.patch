@@ -1,0 +1,14 @@
+--- /dev/null
++++ b/ANSWERS.yaml
+@@ -0,0 +1,11 @@
++entry_point: null
++binary: null
++validator: null
++copybook: null
++lib_may_depend_on: null
++forbidden_in_lib: null
++mutation_command: null
++mutation_min_score: null
++protected_paths: null
++reversed_status: null
++property_seed: null
