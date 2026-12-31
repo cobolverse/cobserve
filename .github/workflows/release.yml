@@ -1,6 +1,6 @@
 # Tag vX.Y.Z (SemVer) on main to release. The release has the binary, an
 # SPDX SBOM, and SLSA build provenance that anyone can verify with
-#   gh attestation verify cardchk-linux-x64.tar.gz -R cobolverse/cob_template
+#   gh attestation verify cardchk-linux-x64.tar.gz -R cobolverse/cobserve
 name: Release
 
 on:

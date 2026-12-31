@@ -14,6 +14,10 @@ steps=(format-check lint check-architecture check-specs check-standard
        check-tools build test)
 if [ "${FULL:-0}" = 1 ]; then steps+=(mutation eval-selfcheck); fi
 
+# FULL describes this invocation. Eval workers run their own normal
+# validation in an isolated checkout that deliberately omits eval tasks.
+unset FULL
+
 results=()
 failed=()
 for step in "${steps[@]}"; do

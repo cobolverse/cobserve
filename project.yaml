@@ -13,16 +13,15 @@
 standard: cars/1  # STANDARD.md, the cobolverse AI Repository Standard
 
 project:
-  name: cob_template
+  name: cobserve
   summary: >-
-    Template for cobolverse repositories. Ships a small, real COBOL program
-    (Luhn check digits) so every check has something to check.
+    PostgreSQL-backed observability platform for COBOL applications
   language: cobol
   dialect: gnucobol    # cobc -std=default
   source_format: fixed # columns 8-72; tools/cobol_lint.py enforces it
   license: MIT
   owners: ["@iladin"]
-  repository: https://github.com/cobolverse/cob_template
+  repository: https://github.com/cobolverse/cobserve
 
 toolchain:
   cobc: ">=3.2 <4"      # GnuCOBOL 3.2 (Ubuntu 26.04: apt install gnucobol3); not gnucobol4
