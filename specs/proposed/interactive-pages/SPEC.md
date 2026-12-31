@@ -1,9 +1,9 @@
 ---
 id: interactive-pages
 title: The Observability Universe
-status: proposed
+status: approved
 owner: "@iladin"
-approved_by: ""
+approved_by: "@iladin"
 interfaces: [pages]
 ---
 

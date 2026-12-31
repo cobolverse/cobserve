@@ -1,9 +1,9 @@
 ---
 id: trace-store
 title: Store a trace batch atomically and inspect it through a live waterfall
-status: proposed
+status: approved
 owner: "@iladin"
-approved_by: ""
+approved_by: "@iladin"
 interfaces: [cobserve, trace-ingest, trace-read, CVTIME]
 ---
 
