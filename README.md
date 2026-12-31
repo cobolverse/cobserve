@@ -6,7 +6,7 @@ The ingestion process accepts a restricted, privacy-filtered OTLP/HTTP JSON proj
 
 ## Current status
 
-GnuCOBOL 3.2 unit, seeded property and mutation tests pass. A local test sent nested COBOL spans through Cobcollect to PostgreSQL and retrieved them through the authenticated API. Java, COBOL and Python trace relationships were also captured. Full validation still fails because inherited agent evaluation tasks reference retired sample code. A fresh Compose database migrated and stored the example spans after health probes were run manually. Automatic Podman health scheduling failed in the test environment, so unattended startup is not yet verified. The approved store specification remains proposed because its full acceptance suite is incomplete. Do not use for production or sensitive data.
+GnuCOBOL 3.2 unit, seeded property and mutation tests pass. A local test sent nested COBOL spans through Cobcollect to PostgreSQL and retrieved them through the authenticated API. Java, COBOL and Python trace relationships were also captured. The five Cobserve-specific agent evaluation tasks pass their selfchecks. A fresh Compose database migrated and stored the example spans after health probes were run manually. Automatic Podman health scheduling failed in the test environment, so unattended startup is not yet verified. The approved store specification remains proposed because its full acceptance suite is incomplete. Do not use for production or sensitive data.
 
 See [trace-store specification](specs/proposed/trace-store/SPEC.md) for the intended contract. All limits, shutdown behavior, recovery guarantees and security requirements remain under verification.
 
