@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: MIT
+// TC-PAGE-001 TC-PAGE-002 TC-PAGE-003 TC-PAGE-004 TC-PAGE-005 TC-PAGE-006
+// TC-PAGE-007 TC-PAGE-008 TC-PAGE-009 TC-PAGE-010 TC-PAGE-011
+module.exports=async({page,gpu,width,assert,url})=>{
+ const one=id=>page.locator('#'+id)
+ assert.equal(await one('count').textContent(),'3 of 3')
+ assert(await one('play').isDisabled())
+ const canvas=one('screen')
+ if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/dashboard'+width+'.png'})
+ await one('errors').check()
+ assert.equal(await one('count').textContent(),'1 of 3')
+ await page.locator('#bars button.err').press('Enter')
+ const t=await one('details').textContent()
+ assert(t.includes('ERROR')&&t.includes('dispatch'))
+ await one('universe').press('Enter')
+ assert.equal(await one('details').textContent(),t)
+ await one('extras').check()
+ if(gpu){
+  const labels=one('labels')
+  assert.match(await labels.textContent(),/Fleet/)
+  const p=await page.locator('#labels span').filter({hasText:/^ARITH$/}).boundingBox()
+  const c=await canvas.boundingBox()
+  assert(p.x>c.x&&p.x<c.x+c.width)
+  if(process.env.SHOTS)await page.screenshot({path:process.env.SHOTS+'/universe'+width+'.png'})
+  await one('fly').press('Enter');await canvas.press('w');await canvas.press('Escape')
+  assert(await one('fly').evaluate(el=>el===document.activeElement))
+ }else assert(await one('fallback').isVisible())
+ await one('extras').uncheck();assert.equal(await one('details').textContent(),t)
+ await one('clear').click()
+ await page.locator('#traces button').last().click()
+ await page.locator('#bars button').filter({hasText:'notify'}).click()
+ assert.match(await one('details').textContent(),/missing parent/)
+ await one('query').fill('no match')
+ assert(await one('space').isHidden())
+ await one('query').fill('ArItH')
+ assert.equal(await one('count').textContent(),'3 of 3')
+ await one('step').press('Enter');assert(Number(await one('seek').inputValue())>0)
+ await one('reset').press('Enter');assert.equal(await one('seek').inputValue(),'0')
+ if(gpu){
+ await canvas.evaluate(c=>c.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
+ await one('fallback').waitFor({state:'visible'})
+ }
+ await page.route('**/capture.json',r=>r.fulfill({body:'<script>alert(1)</script>'}),{times:1})
+ await page.goto(url);await one('retry').waitFor()
+ assert.match(await one('notice').textContent(),/checksum/)
+ await one('retry').click();await one('app').waitFor()
+ assert(await page.evaluate(()=>performance.getEntriesByType('resource').every(r=>r.name.startsWith(location.origin)||r.name.startsWith('data:'))))
+}

@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cobserve · Trace inspector</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;color:#dfecff;background:#080f1c;font:15px/1.5 system-ui;max-width:1350px;padding:4vw}
+h1{font-weight:550;font-size:clamp(30px,4vw,56px);letter-spacing:-.05em;margin:.5em 0}
+header,form,.tools{display:flex;align-items:end;gap:12px;flex-wrap:wrap}header{align-items:center;justify-content:space-between}
+small,header,label{color:#9eb2d1}b,button:first-child{color:#7de7d7}input,button{font:inherit;color:inherit;background:#101e34;border:1px solid #304766;padding:10px 13px;border-radius:7px;max-width:100%}
+label{min-width:0}input:not([type=checkbox]){display:block;margin-top:6px}button{cursor:pointer}button:hover,[aria-pressed=true]{background:#1d3956}button:focus-visible,input:focus-visible{outline:3px solid #6cfad7}
+.primary{background:#65e7ce;color:#0c2424;font-weight:650}.primary:hover{background:#a5ffee}
+#msg{min-height:26px;color:#99bbdb}#rows{margin:16px 0}.line{display:grid;width:100%;border-radius:0;grid-template-columns: minmax(10ch,1fr) 2fr auto;gap:15px;align-items:center;text-align:left;overflow-wrap:anywhere}
+.track{height:13px;background:repeating-linear-gradient(90deg,#253650 0 1px,transparent 1px 25%)}i{min-width:2px;height:100%;display:block;background:#62daca;border-radius:2px}.error i{background:#ff816d}.error{color:#ffa99b}code,#detail{overflow-wrap:anywhere}#detail{padding:15px;background:#12243b;border-left:3px solid #68e9cd;white-space:pre-wrap;font:14px/1.7 monospace}
+[hidden]{display:none!important} @media(max-width:710px){.line{grid-template-columns:1fr}.tools{gap:6px}}
+</style>
+<header><b>◈ &nbsp; COBserve</b> PostgreSQL &nbsp; / &nbsp; Operator console <button id="out" hidden>Sign out</button></header>
+<h1>Trace inspector</h1>
+<form id="login"><label>Reader token<input id="key" type="password" required autocomplete="off" pattern="[0-9a-f]{64}" size="44"></label><button class="primary">Connect</button></form>
+<section id="session" hidden>
+<form id="filters">
+<label>From · local<input id="low" type="datetime-local" step="1" required></label><label>Until · exclusive<input id="high" type="datetime-local" step="1" required></label>
+<label>Service<input id="service" maxlength="128" size="15"></label><label>Exact trace ID<input id="exact" pattern="[a-f0-9]{32}" size="20"></label>
+<button class="primary">Search</button></form><hr>
+<div class="tools"><button id="back" hidden>← Results</button><button id="refresh">Refresh</button>
+<label><input type="checkbox" id="auto"> Every 15 seconds</label><label><input type="checkbox" id="text"> Text only</label></div>
+<h2 id="title"></h2><code id="identity"></code>
+<div id="rows"></div><button id="more" hidden>Next page</button>
+<p id="detail" aria-live="polite" hidden></p></section>
+<p role="status" id="msg">Tokens stay in this tab’s memory until sign-out.</p>
+<script>
+'use strict'
+const $=id=>document.getElementById(id), show=(id,on)=>$(id).hidden=!on
+const date=t=>new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,19)
+let token='',pending,trace='',next=null,items=[],query='',selected='',lookback=true
+const range=()=>{$('low').value=date(Date.now()-3600000);$('high').value=date(Date.now()+1000)}
+range()
+const stamp=id=>Math.floor(Date.parse($(id).value)/1000)
+function signout(note){
+ pending?.abort();pending=null;token=trace=query=selected='';items=[];next=null
+ $('filters').reset();range();lookback=true;$('auto').checked=false;$('key').value=''
+ for(const id of ['rows','identity','detail','title'])$(id).replaceChildren()
+ show('login',true);show('session',false);show('out',false);$('msg').textContent=note;$('key').focus()
+}
+function row(left,middle,right,error,fn){
+ const b=document.createElement('button');b.className='line'+(error?' error':'')
+ const l=document.createElement('span'),r=document.createElement('span')
+ l.textContent=left;r.textContent=right;b.append(l,middle,r);b.onclick=fn;$('rows').append(b);return b
+}
+function paint(){
+ $('rows').replaceChildren();show('back',!!trace);show('more',!!next&&(!trace||items.length<1000))
+ $('title').textContent=trace?'Span waterfall':'Recent traces'
+ $('identity').textContent=trace
+ show('detail',false)
+ if(!trace){
+ for(const t of items)row(t.spanCount+' spans',document.createTextNode(t.traceId),t.errorCount+' errors · '+(BigInt(t.endNs)-BigInt(t.startNs))+' ns',t.errorCount,()=>load(t.traceId))
+ return
+ }
+ if(!items.length)return
+ const byId=new Map(items.map(s=>[s.spanId,s]))
+ const start=BigInt(items[0].startNs),end=items.reduce((n,s)=>BigInt(s.endNs)>n?BigInt(s.endNs):n,start)
+ const pct=n=>Number(n*1000000n/(end-start||1n))/10000+'%'
+ for(const s of items){
+ const seen=new Set();let a=s,note=''
+ while(a?.parentSpanId){
+ if(seen.has(a.spanId)){note=' · parent cycle';break}
+ seen.add(a.spanId);a=byId.get(a.parentSpanId);if(!a)note=' · parent missing'
+ }
+ const track=document.createElement('span'),bar=document.createElement('i')
+ const offset=BigInt(s.startNs)-start
+ track.className='track';bar.style.marginLeft=pct(offset);bar.style.width=pct(BigInt(s.durationNs))
+ if($('text').checked)track.textContent='Offset '+offset+' ns';else track.append(bar)
+ function choose(){
+ selected=s.spanId
+ for(const el of $('rows').children)el.setAttribute('aria-pressed',el===b)
+ show('detail',true)
+ $('detail').textContent=s.service+' / '+s.name+' · '+s.durationNs+' ns\nSpan '+s.spanId+' · '+(s.scope||'no scope')+' '+(s.version||'')+'\nParent '+(s.parentSpanId||'root')+note+'\nStatus '+s.status+' · '+s.startNs+' → '+s.endNs
+ if(byId.has(s.parentSpanId)){
+ const p=document.createElement('button');p.textContent='Select parent';p.onclick=()=>{$(s.parentSpanId).click();$(s.parentSpanId).focus()};$('detail').append(' ',p)
+ }}
+ const b=row(s.service+' / '+s.name+note,track,(s.status===2?'Error · ':'')+s.durationNs+' ns',s.status===2,choose)
+ b.id=s.spanId;if(s.spanId===selected||(!selected&&s===items[0]))choose()
+ }}
+async function load(id='',append=false,newQuery=query){
+ if(pending)return
+ const request=pending=new AbortController();$('msg').textContent='Loading…'
+ try{
+ const params=new URLSearchParams(id?'':newQuery)
+ if(append)params.set(id?'after':'before',next)
+ params.set('limit','100')
+ const response=await fetch('/api/v1/traces'+(id?'/'+id:'')+'?'+params,{signal:request.signal,headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error'})
+ if(pending!==request)return
+ if(response.status===401)return signout('Token rejected. Sign in again.')
+ if(!response.ok)throw Error('HTTP '+response.status)
+ const data=await response.json();if(pending!==request)return
+ query=newQuery;trace=id;next=data.next
+ items=id&&append?items.concat(data.items).slice(0,1000):data.items
+ if(!append)selected=''
+ paint()
+ $('msg').textContent=(items.length?items.length+' loaded':'No matches')+(next?(trace&&items.length>=1000?' · incomplete, 1,000 span cap':' · more available'):'')+' · '+new Date().toLocaleTimeString()
+ }catch(e){if(pending===request)$('msg').textContent='Request failed · '+e.message+(items.length?' · stale results':'')}
+ finally{if(pending===request)pending=null}
+}
+function search(){const q=new URLSearchParams({from:stamp('low'),to:stamp('high')});if($('service').value)q.set('service',$('service').value);load($('exact').value,false,String(q))}
+$('login').onsubmit=e=>{e.preventDefault();token=$('key').value;$('key').value='';show('login',false);show('session',true);show('out',true);search()}
+$('filters').onsubmit=e=>{e.preventDefault();search()}
+for(const id of ['low','high'])$(id).oninput=()=>lookback=false
+$('back').onclick=()=>{$('exact').value='';load()}
+$('more').onclick=()=>load(trace,true)
+$('text').onchange=paint
+$('refresh').onclick=()=>{if(!trace&&lookback){range();search()}else load(trace)}
+$('out').onclick=()=>signout('Signed out.')
+setInterval(()=>{if(token&&$('auto').checked&&!pending)$('refresh').click()},15000)
+</script></html>

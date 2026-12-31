@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MIT -->
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cobserve · Observability Universe</title>
+<link rel="stylesheet" href="./console.css"><link rel="icon" href="data:,">
+<header><div class="mark"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><ellipse cx="18" cy="18" rx="16" ry="8" transform="rotate(-38 18 18)" fill="none" stroke="#91f6d0" stroke-width="2"/><circle fill="#b2a6ff" cx="18" cy="18" r="7"/><circle fill="#91f6d0" cx="26" cy="7" r="3"/></svg>cobserve</div>
+<nav><a href="#demo">Explorer</a><a href="#install">Install</a><a href="#api">API</a><a href="#architecture">Architecture</a><a href="#examples">Examples</a><a href="#benchmarks">Benchmarks</a></nav>
+<a class="outline" href="https://github.com/cobolverse/cobserve">GitHub ↗</a></header>
+<main id="demo">
+<div class="flex intro"><div><small>COBOLVERSE &nbsp;/&nbsp; TRACE EXPLORER</small><h1>Observability Universe</h1></div>
+<div class="switch"><button id="dash" aria-pressed="true">☷ &nbsp; Dashboard</button><button id="universe" aria-pressed="false">✧ &nbsp; Universe</button></div></div>
+<div id="source">Synthetic workload · Java → GnuCOBOL + Python · captured via cobcollect and PostgreSQL · <a href="./capture.json">Inspect data ↗</a></div>
+<p role="status" id="notice">Loading trace capture…</p><button id="retry" hidden>Retry</button>
+<div id="app" hidden>
+<div class="filters"><label class="grow">Find a trace<input id="query" type="search" placeholder="Service, program or trace ID"></label>
+<label>Received from · UTC<input type="datetime-local" id="from" step="1"></label><label>Until · UTC<input type="datetime-local" id="to" step="1"></label>
+<label class="check"><input id="errors" type="checkbox"> Errors only</label><button id="clear">Clear filters</button></div>
+<div class="grid">
+<aside><div class="eyebrow">Traces <output id="count"></output></div><div id="traces"></div></aside>
+<section class="main">
+<div class="eyebrow"><span id="mode">Span waterfall</span><output id="summary"></output></div>
+<div id="space"><canvas id="screen" tabindex="0" aria-label="3D trace map. Use arrows to orbit. Enter fly mode to move with WASD."></canvas>
+<svg id="paths" aria-hidden="true"></svg><div id="labels"></div>
+<div id="camera"><button id="fly">Fly</button><button id="focus">Focus</button><button id="home">Home</button></div>
+<p id="fallback" hidden>WebGL unavailable. Explore all spans using the list.</p></div>
+<div id="legend" hidden>✦ Service &nbsp; ● Program &nbsp; ┄ Observed call &nbsp; <em>◌ Error</em>
+<label><input id="extras" type="checkbox"> Synthetic layer</label></div>
+<div class="play"><button id="play">Replay</button><button id="pause">Pause</button><button id="step">Step</button><button id="reset">Reset</button><input id="seek" type="range" min="0" max="1000000" value="0" aria-label="Replay time"><output id="clock"></output></div>
+<div id="bars"></div><div id="details" aria-live="polite"></div>
+</section></div></div>
+<article>
+<section id="install"><small>01 / INSTALL</small><h2>Run the local stack</h2>
+<p>Use the implementation branch while the preview is in review. Docker Compose and a Linux host are required for this deployment.</p>
+<pre>git clone https://github.com/cobolverse/cobserve
+cd cobserve
+docker compose up --build</pre>
+<a href="https://github.com/cobolverse/cobserve#readme">Configuration and operator guide ↗</a></section>
+<section id="api"><small>02 / API</small><h2>Two private listeners</h2>
+<p>Send projected OTLP JSON to <code>POST /v1/traces</code> on port 4320. On port 8080 use <code>GET /api/v1/traces</code> with receipt seconds <code>from</code> and <code>to</code>, or append a trace ID. Use separate bearer credentials locally. This static site has no access to either listener.</p></section>
+<section id="architecture"><small>03 / ARCHITECTURE</small><h2>Follow the parent ID</h2><p>A Java dispatcher passes W3C trace context to COBOL. Python records a sibling. Cobcollect filters names before the transactional store. Cobserve orders the retained spans and computes durations. Here, cobgl compiles COBOL replay and cob3d projects the service map.</p>
+<a href="https://cobolverse.github.io/cobotel/">cobotel</a> · <a href="https://cobolverse.github.io/cobinstrument/">cobinstrument</a> · <a href="https://cobolverse.github.io/cobcollect/">cobcollect</a></section>
+<section id="examples"><small>04 / EXAMPLES</small><h2>Investigate a failure</h2><p>Filter for errors, select <strong>notify</strong> and switch to Universe. Its broken coral ring marks a simulated failure. Step across the nested ARITH interval. Clear filters and select the last capture to find an instant with an absent parent. No route is drawn for that call.</p>
+<p>Drag to orbit. In Fly, use WASD and arrows. Escape returns to orbit. The optional satellites, fleet and database are fictional annotations.</p></section>
+<section id="benchmarks"><small>05 / BENCHMARKS</small><h2>Captured durations</h2><p>Three local synthetic traces illustrate ordering and propagation. They are not a throughput benchmark. No comparative result is published. Reproduce the workload and inspect limitations in the repository.</p></section>
+</article></main><footer>COBserve · MIT · <a href="engine/NOTICE.txt">cob3d + cobgl credits</a></footer>
+<script type="module" src="./app.js"></script></html>

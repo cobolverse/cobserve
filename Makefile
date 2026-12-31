@@ -106,3 +106,13 @@ update-cutlass: ## re-vendor cutlass at its newest commit
 
 clean: ## remove build output
 	rm -rf build
+
+.PHONY: replay site-test integration
+replay: ## compare 5000 GnuCOBOL replay states with cobgl (Node 24)
+	@mkdir -p build
+	$(COBC) -x $(COBFLAGS) -o build/checkreplay tests/browser/check.cbl site/state/REPLAY.cob
+	node tests/browser/replay.mjs
+site-test: replay ## desktop, mobile and software fallback
+	node tests/browser/site.cjs
+integration: build ## dedicated, migrated PostgreSQL only
+	python3 tests/integration/store.py
