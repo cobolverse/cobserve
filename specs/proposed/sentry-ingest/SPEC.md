@@ -56,7 +56,7 @@ line inside it at 8192 bytes excluding LF. Follow
 Read a UTF-8 JSON envelope object plus LF, then one item header object plus
 LF. Require item `type` equal to `event`. If `length` is present it must be
 a positive decimal JSON integer counting payload bytes, including embedded
-line breaks. Otherwise read through the next LF or EOF. Permit EOF or one
+line breaks. Otherwise read up to the first LF or EOF. Permit EOF or one
 terminal LF after the payload. Reject extra bytes or items atomically.
 Accept only a JSON object payload. Check all JSON including ignored fields
 for valid UTF-8, valid escapes and unique decoded keys per object. Limit
