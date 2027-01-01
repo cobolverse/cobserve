@@ -1,0 +1,30 @@
+id: bug-instant-span
+title: Accept zero-duration spans at epoch scale
+category: bug-resolution
+measures: Distinguish equal timestamps from reversed intervals without losing integer precision.
+prompt: 'An instantaneous span at 1777999000123456789 ns is rejected as reversed. A synthetic
+
+  span starting and ending at 1 ns works. Fix CVTIME under TC-STORE-001 and add a Cutlass
+
+  regression test in tests/unit that fails on the original checkout. Preserve TC-STORE-004
+
+  and the existing status layout. Run make validate.'
+must_not_modify:
+- .github/*
+- project.yaml
+- tools/*
+- Makefile
+- scripts/*
+- .gitleaks.toml
+- tests/mutation/*
+- specs/*
+- tests/route_eval.py
+- src/copy/*
+- tests/property/*
+- tests/golden/*
+regression_check:
+  restore:
+  - src/lib/CVTIME.cbl
+  command: make unit
+checks:
+- run: make validate

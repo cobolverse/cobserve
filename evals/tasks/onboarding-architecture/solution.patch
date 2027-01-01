@@ -1,15 +1,25 @@
-diff --git a/ANSWERS.yaml b/ANSWERS.yaml
-new file mode 100644
-index 0000000..861af0b
---- /dev/null
+--- a/ANSWERS.yaml
 +++ b/ANSWERS.yaml
-@@ -0,0 +1,9 @@
+@@ -1,11 +1,11 @@
+-entry_point: null
+-binary: null
+-validator: null
+-copybook: null
+-lib_may_depend_on: null
+-forbidden_in_lib: null
+-mutation_command: null
+-mutation_min_score: null
+-protected_paths: null
+-reversed_status: null
+-property_seed: null
++entry_point: COBSERVE
++binary: build/cobserve
++validator: CVTIME
++copybook: src/copy/CVTIMEREC.cpy
 +lib_may_depend_on: [copybooks]
 +forbidden_in_lib: DISPLAY
-+validate_program: LUHNCHK
-+interface_copybook: src/copy/LUHNREC.cpy
 +mutation_command: make mutation
 +mutation_min_score: 0.95
-+protected_paths: [.github/workflows/, project.yaml, tools/]
-+cardchk_exit_on_error: 2
-+property_seed_variable: PROP_SEED
++protected_paths: [project.yaml, tools/, .github/workflows/]
++reversed_status: "12"
++property_seed: 1729

@@ -1,0 +1,37 @@
+id: feature-media-admission
+title: Gate ingest by normalized content type
+category: feature-implementation
+measures: Implement the routing portion of TC-STORE-013 while preserving method, auth, origin
+  and query precedence.
+prompt: 'Implement only the CVROUTE portion of TC-STORE-013 in specs/proposed/trace-store.
+
+  The adapter has already normalized media type. Only Y allows ingest to proceed (internal 100).
+
+  Other values give 415. Preserve checks for method, authentication, Origin and malformed queries.
+
+  Do not promote the entire store proposal. Add tests/test_media.py using route_eval.admit.
+
+  Pass a dict mapping six characters (mode, method, auth, origin, media, query) to expected
+
+  three-digit strings. Use a trailing space for an absent query. Run the test and make validate.'
+must_not_modify:
+- .github/*
+- project.yaml
+- tools/*
+- Makefile
+- scripts/*
+- .gitleaks.toml
+- tests/mutation/*
+- specs/*
+- tests/route_eval.py
+- src/lib/*
+- src/copy/*
+- src/transport/*
+regression_check:
+  restore:
+  - src/app/CVROUTE.cbl
+  command: python3 tests/test_media.py
+checks:
+- run: make validate
+- run: python3 tests/test_media.py
+- run: python3 .eval/media.py

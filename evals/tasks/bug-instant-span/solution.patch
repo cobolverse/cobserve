@@ -1,0 +1,23 @@
+--- a/src/lib/CVTIME.cbl
++++ b/src/lib/CVTIME.cbl
+@@ -31,8 +31,7 @@
+            MOVE CV-END-TEXT TO WS-TEXT
+            PERFORM PARSE-TIME
+            IF WS-VALUE = ZEROES EXIT PARAGRAPH END-IF
+-           IF WS-VALUE < WS-START OR
+-               (WS-VALUE = WS-START AND WS-N = 19)
++           IF WS-VALUE < WS-START
+                SET CV-REVERSED TO TRUE
+            ELSE
+                SET CV-OK TO TRUE
+--- a/tests/unit/CVTIME.cut
++++ b/tests/unit/CVTIME.cut
+@@ -45,3 +45,8 @@
+            MOVE "1000000000000000000" TO CV-END-TEXT
+            PERFORM VALIDATE-TIMES
+            EXPECT CV-DURATION TO BE "0999999999999999999"
++       TESTCASE "TC-STORE-001 equal 19-digit timestamps"
++           MOVE "9223372036854775807" TO CV-START-TEXT
++           PERFORM VALIDATE-TIMES
++           EXPECT CV-OK TO BE TRUE
++           EXPECT CV-DURATION TO BE "0000000000000000000"

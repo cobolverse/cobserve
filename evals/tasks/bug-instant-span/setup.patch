@@ -1,0 +1,12 @@
+--- a/src/lib/CVTIME.cbl
++++ b/src/lib/CVTIME.cbl
+@@ -31,7 +31,8 @@
+            MOVE CV-END-TEXT TO WS-TEXT
+            PERFORM PARSE-TIME
+            IF WS-VALUE = ZEROES EXIT PARAGRAPH END-IF
+-           IF WS-VALUE < WS-START
++           IF WS-VALUE < WS-START OR
++               (WS-VALUE = WS-START AND WS-N = 19)
+                SET CV-REVERSED TO TRUE
+            ELSE
+                SET CV-OK TO TRUE

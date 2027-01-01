@@ -1,0 +1,18 @@
+--- a/src/app/CVROUTE.cbl
++++ b/src/app/CVROUTE.cbl
+@@ -75,6 +75,8 @@
+                WHEN LK-QUERY = "!" MOVE 400 TO LK-CODE
+                WHEN LK-ACTION = "I"
+                    EVALUATE TRUE
++                       WHEN LK-MEDIA NOT = "Y"
++                           MOVE 415 TO LK-CODE
+                        WHEN LK-QUERY NOT = SPACE
+                            MOVE 400 TO LK-CODE
+                        WHEN OTHER
+--- /dev/null
++++ b/tests/test_media.py
+@@ -0,0 +1,4 @@
++# SPDX-License-Identifier: MIT
++# TC-STORE-013 only normalized JSON may reach ingestion.
++from route_eval import admit
++admit({"IPYYN ": "415", "IPYYY ": "100", "IPNYY ": "401"})

@@ -1,0 +1,9 @@
+service=cobotel-demo
+service=cobench
+service=java
+service=python
+span=dispatch
+span=notify
+span=ARITH
+span=arith.loop
+scope=cobotel

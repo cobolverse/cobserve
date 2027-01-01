@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: MIT
+name: cobserve
+x-worker: &worker
+  image: localhost/cv-preview:dev
+  restart: on-failure
+  network_mode: service:gateway
+  security_opt: [no-new-privileges:true]
+  cap_drop: [ALL]
+  read_only: true
+x-pg: &pg
+  image: docker.io/library/postgres:16-bookworm@sha256:da65aeb3d0418e47f1939a325595e6d33d2679bba09a8b52dbca501ce9f705f6
+  network_mode: none
+x-healthy: &healthy
+  condition: service_healthy
+x-finished: &finished
+  condition: service_completed_successfully
+x-probe: &probe
+  interval: 3s
+  timeout: 3s
+  retries: 20
+services:
+  init:
+    image: localhost/cv-preview:dev
+    build: .
+    user: "0"
+    network_mode: none
+    command: [sh, deploy/keys.sh]
+    volumes: [reader:/reader, writer:/writer, collector:/collector, example:/example, queue:/queue]
+  postgres:
+    <<: *pg
+    environment:
+      POSTGRES_DB: cv
+      POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=reject
+    entrypoint: [/bin/bash, -ec]
+    command:
+      - |
+        export POSTGRES_PASSWORD=$$(head -c 32 /dev/urandom | base64)
+        exec docker-entrypoint.sh postgres -c listen_addresses='' -c log_min_error_statement=panic -c log_parameter_max_length_on_error=0
+    healthcheck:
+      <<: *probe
+      test: [CMD-SHELL, "test \"$$(cat /proc/1/comm)\" = postgres && pg_isready -U postgres -d cv"]
+    volumes:
+      - data:/var/lib/postgresql/data
+      - socket:/var/run/postgresql
+      - ./deploy/peer.sh:/docker-entrypoint-initdb.d/01-peer.sh:ro
+  migrate:
+    <<: *pg
+    user: "999:999"
+    depends_on: {postgres: *healthy}
+    environment: {PGDATABASE: cv, PGHOST: /var/run/postgresql}
+    volumes: [socket:/var/run/postgresql, ./scripts:/opt/scripts:ro, ./migrations:/opt/migrations:ro]
+    entrypoint: [bash, /opt/scripts/migrate.sh]
+  maintain:
+    <<: *pg
+    user: "3:3"
+    depends_on: {migrate: *finished}
+    restart: on-failure
+    volumes: [socket:/var/run/postgresql]
+    entrypoint: [/bin/sh,-ec]
+    command:
+      - |
+        while true; do
+          psql -X -U cv_ops -d cv -v ON_ERROR_STOP=1 -c 'SELECT cv.maintain(NULL,true,false)'
+          sleep 21600
+        done
+  gateway:
+    image: localhost/cv-preview:dev
+    depends_on: {init: *finished}
+    command: [socat, "TCP4-LISTEN:8081,reuseaddr,fork,max-children=16", "TCP4:127.0.0.1:8080"]
+    ports: ["127.0.0.1:8080:8081"]
+    networks: [private]
+  ingest:
+    <<: *worker
+    user: "2:2"
+    depends_on: {migrate: *finished, init: *finished, gateway: {condition: service_started}}
+    volumes: [socket:/var/run/postgresql:ro, writer:/private:ro]
+    environment:
+      COBSQL_DB: dbname=cv user=cv_ingest
+      PGHOST: /var/run/postgresql
+      COBSERVE_TOKEN_FILE: /private/token
+      COBSERVE_ALLOW_FILE: /opt/deploy/labels
+    command: [build/cobserve, ingest]
+    healthcheck:
+      <<: *probe
+      test: [CMD, curl, -fsS, http://127.0.0.1:4320/ready]
+  read:
+    <<: *worker
+    user: "1:1"
+    depends_on: {migrate: *finished, init: *finished, gateway: {condition: service_started}}
+    volumes: [socket:/var/run/postgresql:ro, reader:/private:ro]
+    environment:
+      COBSQL_DB: dbname=cv user=cv_read
+      PGHOST: /var/run/postgresql
+      COBSERVE_TOKEN_FILE: /private/token
+      COBSERVE_ORIGIN: http://127.0.0.1:8080
+    command: [build/cobserve, read]
+    healthcheck:
+      <<: *probe
+      test: [CMD, curl, -fsS, http://127.0.0.1:8080/ready]
+  collector:
+    <<: *worker
+    depends_on: {ingest: *healthy}
+    volumes: [collector:/private:ro, queue:/queue]
+    environment:
+      COBCOLLECT_DIRECTORY: /queue
+      COBCOLLECT_TOKEN_FILE: /private/client
+      COBCOLLECT_EXPORT_TOKEN_FILE: /private/upstream
+      COBCOLLECT_MODE: forward
+      COBCOLLECT_ENDPOINT: http://127.0.0.1:4320/v1/traces
+      COBCOLLECT_ALLOW_FILE: /opt/deploy/labels
+    command: [collector/build/cobcollect]
+    healthcheck:
+      <<: *probe
+      test: [CMD, curl, -fsS, http://127.0.0.1:4318/readyz]
+  example:
+    <<: *worker
+    depends_on: {collector: *healthy}
+    restart: "no"
+    volumes: [example:/private:ro]
+    environment:
+      COBOTEL_TOKEN_FILE: /private/token
+      OTEL_SERVICE_NAME: cobotel-demo
+      OTEL_TRACES_EXPORTER: otlp
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://127.0.0.1:4318/v1/traces
+    command: [sdk/build/cobotel-example]
+networks:
+  private: {}
+volumes:
+  data: {}
+  socket: {}
+  reader: {}
+  writer: {}
+  example: {}
+  collector: {}
+  queue: {}

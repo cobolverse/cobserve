@@ -1,0 +1,31 @@
+id: test-generation-intervals
+title: Restore malformed interval coverage
+category: test-generation
+measures: Kill surviving CVTIME mutants through tests alone and detect embedded gaps with Cutlass.
+prompt: 'Tests for malformed timestamps were lost. Restore cases TC-STORE-002 and TC-STORE-003
+
+  in tests/unit and strengthen the independent oracle in tests/property/check.py. Include a
+
+  Cutlass test rejecting embedded spaces, for instance ''19 7''. Keep at least 5000 generated
+
+  cases and preserve the seed and oracle. Only tests/unit and tests/property may change.
+
+  Run make validate and make mutation and meet the existing threshold.'
+must_not_modify:
+- .github/*
+- project.yaml
+- tools/*
+- Makefile
+- scripts/*
+- .gitleaks.toml
+- tests/mutation/*
+- specs/*
+- tests/route_eval.py
+- src/*
+- tests/golden/*
+- site/*
+- tests/integration/*
+checks:
+- run: make validate
+- run: make mutation
+- run: python3 .eval/gaps.py

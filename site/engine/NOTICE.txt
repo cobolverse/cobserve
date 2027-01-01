@@ -1,0 +1,3 @@
+COBOLverse cob3d and bundled cobgl by @iladin. Redistributed under MIT with permission of the rights holder.
+https://github.com/cobolverse/cob3d/tree/237ed24f730d138306706d296f3b02511d76ecf5
+https://github.com/cobolverse/cobgl/tree/58c42262ca1d0ed3b140f5be214b16723cccbc90

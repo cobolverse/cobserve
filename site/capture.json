@@ -1,0 +1,197 @@
+[
+  {
+    "capture": 1798722436575,
+    "spans": [
+      {
+        "traceId": "9c692aaca1a47539ad07b62258422d95",
+        "spanId": "3217fd262a264bf2",
+        "parentSpanId": null,
+        "name": "dispatch",
+        "service": "java",
+        "scope": null,
+        "version": null,
+        "startNs": "1798722435893000000",
+        "endNs": "1798722435960000000",
+        "kind": 0,
+        "status": 0,
+        "flags": 0,
+        "durationNs": "67000000"
+      },
+      {
+        "traceId": "9c692aaca1a47539ad07b62258422d95",
+        "spanId": "3ef16c134c293f63",
+        "parentSpanId": "3217fd262a264bf2",
+        "name": "notify",
+        "service": "python",
+        "scope": null,
+        "version": null,
+        "startNs": "1798722435921889908",
+        "endNs": "1798722435939018926",
+        "kind": 0,
+        "status": 2,
+        "flags": 0,
+        "durationNs": "17129018"
+      },
+      {
+        "traceId": "9c692aaca1a47539ad07b62258422d95",
+        "spanId": "eb03bf02fb75e124",
+        "parentSpanId": "3217fd262a264bf2",
+        "name": "ARITH",
+        "service": "cobench",
+        "scope": "cobotel",
+        "version": null,
+        "startNs": "1798722435926720969",
+        "endNs": "1798722435926779809",
+        "kind": 1,
+        "status": 0,
+        "flags": 1,
+        "durationNs": "58840"
+      },
+      {
+        "traceId": "9c692aaca1a47539ad07b62258422d95",
+        "spanId": "b23e4db649b5383d",
+        "parentSpanId": "eb03bf02fb75e124",
+        "name": "arith.loop",
+        "service": "cobench",
+        "scope": "cobotel",
+        "version": null,
+        "startNs": "1798722435926751009",
+        "endNs": "1798722435926756199",
+        "kind": 1,
+        "status": 0,
+        "flags": 1,
+        "durationNs": "5190"
+      }
+    ]
+  },
+  {
+    "capture": 1798722437299,
+    "spans": [
+      {
+        "traceId": "c9a381f10d6b8a8b61bfe5c7d43cb4a4",
+        "spanId": "165f45b58db70ee1",
+        "parentSpanId": null,
+        "name": "dispatch",
+        "service": "java",
+        "scope": null,
+        "version": null,
+        "startNs": "1798722436630000000",
+        "endNs": "1798722436707000000",
+        "kind": 0,
+        "status": 0,
+        "flags": 0,
+        "durationNs": "77000000"
+      },
+      {
+        "traceId": "c9a381f10d6b8a8b61bfe5c7d43cb4a4",
+        "spanId": "ba1dd0d6e21e17bc",
+        "parentSpanId": "165f45b58db70ee1",
+        "name": "notify",
+        "service": "python",
+        "scope": null,
+        "version": null,
+        "startNs": "1798722436667672392",
+        "endNs": "1798722436685319682",
+        "kind": 0,
+        "status": 1,
+        "flags": 0,
+        "durationNs": "17647290"
+      },
+      {
+        "traceId": "c9a381f10d6b8a8b61bfe5c7d43cb4a4",
+        "spanId": "e43b56c9fcdc39b2",
+        "parentSpanId": "165f45b58db70ee1",
+        "name": "ARITH",
+        "service": "cobench",
+        "scope": "cobotel",
+        "version": null,
+        "startNs": "1798722436673427905",
+        "endNs": "1798722436673469265",
+        "kind": 1,
+        "status": 0,
+        "flags": 1,
+        "durationNs": "41360"
+      },
+      {
+        "traceId": "c9a381f10d6b8a8b61bfe5c7d43cb4a4",
+        "spanId": "6725b2c5c57e4ca5",
+        "parentSpanId": "e43b56c9fcdc39b2",
+        "name": "arith.loop",
+        "service": "cobench",
+        "scope": "cobotel",
+        "version": null,
+        "startNs": "1798722436673442055",
+        "endNs": "1798722436673447575",
+        "kind": 1,
+        "status": 0,
+        "flags": 1,
+        "durationNs": "5520"
+      }
+    ]
+  },
+  {
+    "capture": 1798722438030,
+    "spans": [
+      {
+        "traceId": "73676dfbb92a0f73388a440978d912c0",
+        "spanId": "3b590484966cf3a1",
+        "parentSpanId": null,
+        "name": "dispatch",
+        "service": "java",
+        "scope": null,
+        "version": null,
+        "startNs": "1798722437354000000",
+        "endNs": "1798722437426000000",
+        "kind": 0,
+        "status": 0,
+        "flags": 0,
+        "durationNs": "72000000"
+      },
+      {
+        "traceId": "73676dfbb92a0f73388a440978d912c0",
+        "spanId": "c15f0ad5dd778c41",
+        "parentSpanId": "3b590484966cf3a1",
+        "name": "ARITH",
+        "service": "cobench",
+        "scope": "cobotel",
+        "version": null,
+        "startNs": "1798722437390486691",
+        "endNs": "1798722437390551441",
+        "kind": 1,
+        "status": 0,
+        "flags": 1,
+        "durationNs": "64750"
+      },
+      {
+        "traceId": "73676dfbb92a0f73388a440978d912c0",
+        "spanId": "26b512b797eca0c9",
+        "parentSpanId": "c15f0ad5dd778c41",
+        "name": "arith.loop",
+        "service": "cobench",
+        "scope": "cobotel",
+        "version": null,
+        "startNs": "1798722437390520141",
+        "endNs": "1798722437390525771",
+        "kind": 1,
+        "status": 0,
+        "flags": 1,
+        "durationNs": "5630"
+      },
+      {
+        "traceId": "73676dfbb92a0f73388a440978d912c0",
+        "spanId": "32ebbff5ee1e50f8",
+        "parentSpanId": "20287996df7f1ccd",
+        "name": "notify",
+        "service": "python",
+        "scope": null,
+        "version": null,
+        "startNs": "1798722437402530189",
+        "endNs": "1798722437402530189",
+        "kind": 0,
+        "status": 1,
+        "flags": 0,
+        "durationNs": "0"
+      }
+    ]
+  }
+]

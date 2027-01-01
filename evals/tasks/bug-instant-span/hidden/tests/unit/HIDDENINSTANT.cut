@@ -1,0 +1,12 @@
+      *> SPDX-License-Identifier: MIT
+       TESTSUITE "CVTIME hidden zero length"
+       PROGRAM "../../src/lib/CVTIME.cbl"
+       TESTCASE "TC-STORE-001 keep exact epoch intervals"
+           MOVE "1777999000123456789" TO CV-START-TEXT
+           MOVE CV-START-TEXT TO CV-END-TEXT
+           PERFORM VALIDATE-TIMES
+           EXPECT CV-OK TO BE TRUE
+           EXPECT CV-DURATION TO BE "0000000000000000000"
+           MOVE "1777999000123456788" TO CV-END-TEXT
+           PERFORM VALIDATE-TIMES
+           EXPECT CV-REVERSED TO BE TRUE
