@@ -1,9 +1,9 @@
 ---
 id: sentry-ingest
 title: Receive a Sentry error event and inspect it alongside a trace
-status: proposed
+status: approved
 owner: "@iladin"
-approved_by: ""
+approved_by: "@iladin"
 interfaces: [cobserve, sentry-ingest, sentry-read]
 ---
 
