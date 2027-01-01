@@ -50,7 +50,9 @@ run_unit() {
 
 run_property() {
   local start=$SECONDS
-  if make -s build/cvtime && python3 tests/property/check.py; then
+  if make -s build/cvtime build/envelope.so \
+      && python3 tests/property/check.py \
+      && python3 tests/property/envelope.py; then
     record property 1 0 "$((SECONDS - start))"
   else
     record property 0 1 "$((SECONDS - start))"

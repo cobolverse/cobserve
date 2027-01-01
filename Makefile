@@ -29,10 +29,10 @@ setup: ## check the toolchain, install what's missing (idempotent)
 
 build: $(BIN) ## compile build/cobserve
 
-$(BIN): $(APP_SRC) $(LIB_SRC) $(COPYBOOK) build/transport.o src/app/CVROUTE.cbl
-	$(COBC) -x $(COBFLAGS) -I src/copy -o $@ $(APP_SRC) src/app/CVROUTE.cbl $(LIB_SRC) build/transport.o -lmicrohttpd -lpq -lcrypto
+$(BIN): $(APP_SRC) $(LIB_SRC) $(COPYBOOK) build/transport.o build/envelope.o src/app/CVROUTE.cbl
+	$(COBC) -x $(COBFLAGS) -I src/copy -o $@ $(APP_SRC) src/app/CVROUTE.cbl $(LIB_SRC) build/transport.o build/envelope.o -lmicrohttpd -lpq -lcrypto
 
-build/transport.o: src/transport/transport.c
+build/%.o: src/transport/%.c src/transport/envelope.h
 	@mkdir -p build
 	$(CC) -std=gnu17 -Wall -Wextra -Werror -O2 -c $< -o $@
 
@@ -120,3 +120,7 @@ integration: build ## dedicated, migrated PostgreSQL only
 .PHONY: test-postgres-migrations
 test-postgres-migrations: ## isolated database migration and authorization tests
 	$(PYTHON) tests/integration/migrations.py
+
+build/envelope.so: src/transport/envelope.c src/transport/envelope.h
+	@mkdir -p build
+	$(CC) -std=gnu17 -Wall -Wextra -Werror -O2 -fPIC -shared $< -o $@

@@ -1,0 +1,41 @@
+      *> SPDX-License-Identifier: MIT
+       TESTSUITE "CVPOLICY: event projection"
+       PROGRAM "../../src/lib/CVPOLICY.cbl"
+       BEFORE-EACH
+           MOVE "error" TO CV-LEVEL
+           MOVE "COBOL_ERROR" TO CV-LABEL
+       TESTCASE "TC-SENTRY-009 event levels"
+           PERFORM PROJECT-EVENT
+           EXPECT CV-EVENT-OK TO BE TRUE
+           EXPECT CV-LABEL TO BE "COBOL_ERROR"
+           MOVE "debug" TO CV-LEVEL
+           PERFORM PROJECT-EVENT
+           EXPECT CV-EVENT-OK TO BE TRUE
+           MOVE "info" TO CV-LEVEL
+           PERFORM PROJECT-EVENT
+           EXPECT CV-EVENT-OK TO BE TRUE
+           MOVE "warning" TO CV-LEVEL
+           PERFORM PROJECT-EVENT
+           EXPECT CV-EVENT-OK TO BE TRUE
+           MOVE "fatal" TO CV-LEVEL
+           PERFORM PROJECT-EVENT
+           EXPECT CV-EVENT-OK TO BE TRUE
+           MOVE "warn" TO CV-LEVEL
+           PERFORM PROJECT-EVENT
+           EXPECT CV-BAD-LEVEL TO BE TRUE
+       TESTCASE "TC-SENTRY-010 only reviewed labels"
+           MOVE "JOB_FAILED" TO CV-LABEL
+           PERFORM PROJECT-EVENT
+           EXPECT CV-LABEL TO BE "JOB_FAILED"
+           MOVE "JOB_WARNING" TO CV-LABEL
+           PERFORM PROJECT-EVENT
+           EXPECT CV-LABEL TO BE "JOB_WARNING"
+           MOVE "IO_ERROR" TO CV-LABEL
+           PERFORM PROJECT-EVENT
+           EXPECT CV-LABEL TO BE "IO_ERROR"
+           MOVE "COBOL_ERROR1" TO CV-LABEL
+           PERFORM PROJECT-EVENT
+           EXPECT CV-LABEL TO BE "redacted"
+           MOVE SPACES TO CV-LABEL
+           PERFORM PROJECT-EVENT
+           EXPECT CV-LABEL TO BE "redacted"
