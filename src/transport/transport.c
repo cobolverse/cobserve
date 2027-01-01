@@ -30,7 +30,7 @@ struct request {
   unsigned auths, origins, types, encodings, lengths, transfers;
   long long started;
   int error;
-  bool admitted, events;
+  bool admitted, events, bad_event_target;
   size_t declared;
 };
 static char secret[66], allow[RULES + 1], deny[RULES + 1], html[131072];
@@ -405,12 +405,11 @@ static void *begin(void *cls, const char *uri, struct MHD_Connection *con) {
     else if (strcmp(uri, "/live") && strcmp(uri, "/ready"))
       r->error = 404;
   } else if (!ingest) {
-    r->events = !strncmp(uri, "/api/v1/events", 14);
-    if (r->events && (strstr(uri, "%20") || strstr(uri, "&&") ||
-                      uri[strlen(uri) - 1] == '&' ||
-                      (strchr(uri, '?') &&
-                       (!strchr(uri, '?')[1] || strchr(uri, '?')[1] == '&'))))
-      r->query = '!';
+    const char *query = strchr(uri, '?');
+    r->bad_event_target =
+        memchr(uri, '%', strcspn(uri, "?")) ||
+        (query && (!query[1] || query[1] == '&' || strstr(query, "&&") ||
+                   query[strlen(query) - 1] == '&'));
   }
   return r;
 }
@@ -535,6 +534,9 @@ static enum MHD_Result handle(void *cls, struct MHD_Connection *con,
       r->error = 431;
     if (r->error)
       return respond(r, con, r->error);
+    r->events = !ingest && !sentry && !strncmp(url, "/api/v1/events", 14);
+    if (r->events && r->bad_event_target)
+      r->query = '!';
     if (r->query != '!')
       MHD_get_connection_values(con, MHD_GET_ARGUMENT_KIND, argument, r);
     char tmp[64];

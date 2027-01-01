@@ -76,7 +76,11 @@
                WHEN "R"
                    MOVE "SELECT 1 WHERE cv.ready()" TO WS-SQL
                    IF LK-MODE = "X"
-                       MOVE "SELECT 1" TO WS-SQL
+                       MOVE SPACES TO WS-SQL
+                       STRING
+                           "SELECT 1 WHERE cv.sentry_ready()"
+                           INTO WS-SQL
+                       END-STRING
                    END-IF
                    PERFORM EXECUTE-QUERY
                    GOBACK

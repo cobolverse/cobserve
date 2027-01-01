@@ -72,7 +72,14 @@ BEGIN
  END IF;
  RETURN expired;
 END $$;
+CREATE FUNCTION cv.sentry_ready() RETURNS boolean STABLE
+LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,cv,pg_temp AS $$
+ SELECT to_regclass('cv.events') IS NOT NULL AND EXISTS(SELECT FROM cv.project)
+   AND has_function_privilege('cv_sentry', 'cv.record_event(text,text,text,text,text,text)', 'EXECUTE')
+   AND has_function_privilege('cv_sentry', 'cv.bind_project(text)', 'EXECUTE')
+$$;
 GRANT USAGE ON SCHEMA cv TO cv_sentry;
+GRANT EXECUTE ON FUNCTION cv.sentry_ready() TO cv_sentry;
 GRANT SELECT ON cv.visible_events TO cv_read;
 GRANT EXECUTE ON FUNCTION cv.bind_project(text),cv.record_event(text,text,text,text,text,text) TO cv_sentry;
 GRANT EXECUTE ON FUNCTION cv.maintain(int,boolean,boolean) TO cv_ops;

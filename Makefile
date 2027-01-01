@@ -107,6 +107,17 @@ update-cutlass: ## re-vendor cutlass at its newest commit
 clean: ## remove build output
 	rm -rf build
 
+build/envelope.so: src/transport/envelope.c src/transport/envelope.h
+	@mkdir -p build
+	$(CC) -std=gnu17 -Wall -Wextra -Werror -O2 -fPIC -shared $< -o $@
+
+.PHONY: sentry-test sentry-interop
+sentry-test: build ## disposable PostgreSQL and loopback Sentry integration
+	PATH="$$(pg_config --bindir):$$PATH" $(PYTHON) tests/integration/sentry.py
+
+sentry-interop: build ## also exercise cobsentry, sentry-sdk and Chromium
+	PATH="$$(pg_config --bindir):$$PATH" $(PYTHON) tests/integration/sentry.py --interop
+
 .PHONY: replay site-test integration
 replay: ## compare 5000 GnuCOBOL replay states with cobgl (Node 24)
 	@mkdir -p build
@@ -120,7 +131,3 @@ integration: build ## dedicated, migrated PostgreSQL only
 .PHONY: test-postgres-migrations
 test-postgres-migrations: ## isolated database migration and authorization tests
 	$(PYTHON) tests/integration/migrations.py
-
-build/envelope.so: src/transport/envelope.c src/transport/envelope.h
-	@mkdir -p build
-	$(CC) -std=gnu17 -Wall -Wextra -Werror -O2 -fPIC -shared $< -o $@
