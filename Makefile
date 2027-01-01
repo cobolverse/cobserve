@@ -116,3 +116,7 @@ site-test: replay ## desktop, mobile and software fallback
 	node tests/browser/site.cjs
 integration: build ## dedicated, migrated PostgreSQL only
 	python3 tests/integration/store.py
+
+.PHONY: test-postgres-migrations
+test-postgres-migrations: ## isolated database migration and authorization tests
+	$(PYTHON) tests/integration/migrations.py
