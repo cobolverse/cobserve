@@ -13,7 +13,7 @@
            ACCEPT WS-COUNT FROM ARGUMENT-NUMBER
            IF WS-COUNT = 1
                ACCEPT WS-MODE FROM ARGUMENT-VALUE
-               IF WS-MODE = "read" OR "ingest"
+               IF WS-MODE = "read" OR "ingest" OR "sentry"
                    CALL STATIC "CVSERVE" USING WS-SESSION
                    GOBACK
                END-IF

@@ -5,12 +5,13 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        COPY CVTIMEREC.
+       COPY CVEVENT.
        01 WS-LAST PIC 9(15) VALUE ZERO.
        01 WS-CREDIT PIC 9(5) VALUE 2000.
        01 WS-SQL PIC X(2048).
        01 WS-ROW.
            05 WS-ITEM PIC X(2048).
-           05 WS-KEY PIC X(40).
+           05 WS-KEY PIC X(50).
            05 WS-START PIC X(19).
            05 WS-END PIC X(19).
        01 WS-P PIC 9(6).
@@ -40,6 +41,14 @@
            EVALUATE TRUE
                WHEN LK-PATH = "/live" MOVE "L" TO LK-ACTION
                WHEN LK-PATH = "/ready" MOVE "R" TO LK-ACTION
+               WHEN LK-MODE = "X" AND LK-PATH = "/envelope"
+                   MOVE "I" TO LK-ACTION
+               WHEN LK-MODE = "Q" AND LK-PATH = "/api/v1/events"
+                   MOVE "A" TO LK-ACTION
+               WHEN LK-MODE = "Q" AND
+                   LK-PATH(1:15) = "/api/v1/events/"
+                   MOVE "D" TO LK-ACTION
+                   MOVE LK-PATH(16:32) TO LK-ID
                WHEN LK-MODE = "I" AND LK-PATH = "/v1/traces"
                    MOVE "I" TO LK-ACTION
                WHEN LK-MODE = "Q" AND LK-PATH = "/"
@@ -66,6 +75,9 @@
                WHEN "L" WHEN "H" GOBACK
                WHEN "R"
                    MOVE "SELECT 1 WHERE cv.ready()" TO WS-SQL
+                   IF LK-MODE = "X"
+                       MOVE "SELECT 1" TO WS-SQL
+                   END-IF
                    PERFORM EXECUTE-QUERY
                    GOBACK
            END-EVALUATE
@@ -84,15 +96,30 @@
                    END-EVALUATE
                WHEN LK-LIMIT < 1 OR LK-LIMIT > 100
                    MOVE 400 TO LK-CODE
-               WHEN LK-ACTION = "S" PERFORM SEARCH-TRACES
+               WHEN LK-ACTION = "S" OR "A" PERFORM SEARCH-TRACES
                WHEN OTHER PERFORM LOAD-SPANS
            END-EVALUATE
            GOBACK.
        ENTRY "CVPOST" USING LK-REQUEST.
            MOVE "SELECT cv.ingest($1,$2,$3)" TO WS-SQL
            MOVE 200 TO LK-CODE
+           IF LK-MODE = "X"
+               CALL STATIC "CVSCAN" USING CV-EVENT LK-CODE
+               IF LK-CODE NOT = 200 GOBACK END-IF
+               CALL "CVPOLICY" USING CV-EVENT
+               IF NOT CV-EVENT-OK
+                   MOVE 400 TO LK-CODE
+                   GOBACK
+               END-IF
+               MOVE SPACES TO WS-SQL
+               STRING "SELECT cv.record_event($1,$2,$3,$4,"
+                   "$5,$6)" INTO WS-SQL
+               END-STRING
+               STRING '{"id":"' CV-EVENT-ID '"}' INTO LK-REPLY
+           ELSE
+               MOVE "{}" TO LK-REPLY
+           END-IF
            PERFORM EXECUTE-QUERY
-           MOVE "{}" TO LK-REPLY
            GOBACK.
        THROTTLE.
            IF LK-NOW - WS-LAST >= 2000
@@ -115,6 +142,22 @@
                EXIT PARAGRAPH
            END-IF
            MOVE SPACES TO WS-SQL
+           IF LK-ACTION = "A"
+               STRING
+                   "SELECT item,us||'.'||encode(event_id,'hex') "
+                   "FROM cv.visible_events WHERE "
+                   "received>=to_timestamp($1::bigint) AND "
+                   "received<to_timestamp($2::bigint) AND "
+                   "($3::text IS NULL OR level=$3) AND "
+                   "($4::text IS NULL OR (us,event_id)<("
+                   "split_part($4,'.',1)::bigint,"
+                   "decode(split_part($4,'.',2),'hex'))) "
+                   "ORDER BY received DESC,event_id DESC "
+                   "LIMIT ($5::int+1)" INTO WS-SQL
+               END-STRING
+               PERFORM FETCH-PAGE
+               EXIT PARAGRAPH
+           END-IF
            STRING
                "SELECT json_build_object('traceId',"
                "encode(trace,'hex'),'startNs',min(start_ns)"
@@ -143,6 +186,22 @@
                END-IF
            END-PERFORM
            MOVE SPACES TO WS-SQL
+           IF LK-ACTION = "D"
+               IF LK-QUERY NOT = SPACE
+                   MOVE 400 TO LK-CODE
+                   EXIT PARAGRAPH
+               END-IF
+               STRING "SELECT item FROM cv.visible_events "
+                   "WHERE event_id=decode($1,'hex')"
+                   INTO WS-SQL
+               END-STRING
+               PERFORM EXECUTE-QUERY
+               IF LK-CODE = 200
+                   CALL STATIC "CVNEXT" USING WS-ROW
+                   MOVE WS-ITEM TO LK-REPLY
+               END-IF
+               EXIT PARAGRAPH
+           END-IF
            STRING
                "SELECT json_build_object('traceId',$1::text,"
                "'spanId',encode(span,'hex'),'parentSpanId',"
@@ -165,7 +224,7 @@
                PERFORM EXECUTE-QUERY
            END-IF.
        EXECUTE-QUERY.
-           CALL STATIC "CVEXEC" USING WS-SQL LK-CODE.
+           CALL STATIC "CVEXEC" USING WS-SQL LK-CODE CV-EVENT.
        FETCH-PAGE.
            PERFORM EXECUTE-QUERY
            IF LK-CODE NOT = 200 EXIT PARAGRAPH END-IF
