@@ -1,7 +1,7 @@
 ---
 id: sentry-ingest
 title: Receive a Sentry error event and inspect it alongside a trace
-status: approved
+status: implemented
 owner: "@iladin"
 approved_by: "@iladin"
 interfaces: [cobserve, sentry-ingest, sentry-read]
@@ -22,7 +22,7 @@ arbitrary exception messages or introducing a second dashboard.
 Opt into `build/cobserve sentry` on Linux. Bind only 127.0.0.1:4321 in a
 trusted, isolated network namespace. In Compose put the sender there too,
 without publishing this port. Keep the local PostgreSQL socket, shutdown,
-exit codes, health routes and request budgets of [trace-store](../trace-store/SPEC.md).
+exit codes, health routes and request budgets of [trace-store](../../proposed/trace-store/SPEC.md).
 Require the dedicated `cv_sentry` database role, `COBSERVE_SENTRY_PROJECT`
 (matching `[1-9][0-9]{0,9}`) and `COBSERVE_SENTRY_KEY_FILE`. Apply the
 trace-store token file rules with 32 lowercase hexadecimal characters and

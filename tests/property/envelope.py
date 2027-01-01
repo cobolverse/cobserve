@@ -58,3 +58,17 @@ for n in (b"0", b"01", b"1.0", b"-1", b"12345678901234567890", b"null", b'"42"')
 for t in (b"span", b"transaction", b"attachment", b"session", b"client_report", b"unknown"):
     verify(header + b'{"type":"' + t + b'"}\n' + body, 400)
 print("Verified", count, "envelopes and rejection boundaries, seed", seed)
+
+# TC-SENTRY-010. Exercise the COBOL call boundary with alternating policies.
+import subprocess
+approved = ["COBOL_ERROR", "JOB_FAILED", "IO_ERROR", "JOB_WARNING"]
+levels = ["debug", "info", "warning", "error", "fatal"]
+vectors = [(rng.choice(levels + ["warn", "ERROR", ""]), rng.choice(
+    approved + ["private", "", "io_error", "JOB_FAILED!", "x"*64])) for _ in range(count)]
+got = subprocess.run(["build/cvproject"], check=True, text=True, capture_output=True,
+                     input="".join(f"{level:7}{label:64}\n" for level, label in vectors),
+                     timeout=10).stdout.splitlines()
+assert len(got) == count
+for i, ((level, label), line) in enumerate(zip(vectors, got)):
+    expected = ("00" if level in levels else "01") + (label if label in approved else "redacted")
+    assert line.rstrip() == expected, (seed, i, level, label)

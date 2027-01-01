@@ -25,7 +25,7 @@ services:
     user: "0"
     network_mode: none
     command: [sh, deploy/keys.sh]
-    volumes: [reader:/reader, writer:/writer, collector:/collector, example:/example, queue:/queue]
+    volumes: [reader:/reader, writer:/writer, collector:/collector, example:/example, queue:/queue, sentry:/sentry]
   postgres:
     <<: *pg
     environment:
@@ -83,6 +83,21 @@ services:
     healthcheck:
       <<: *probe
       test: [CMD, curl, -fsS, http://127.0.0.1:4320/ready]
+  sentry:
+    <<: *worker
+    profiles: [sentry]
+    user: "4:4"
+    depends_on: {migrate: *finished, init: *finished, gateway: {condition: service_started}}
+    volumes: [socket:/var/run/postgresql:ro, sentry:/private:ro]
+    environment:
+      COBSQL_DB: dbname=cv user=cv_sentry
+      PGHOST: /var/run/postgresql
+      COBSERVE_SENTRY_KEY_FILE: /private/key
+      COBSERVE_SENTRY_PROJECT: "42"
+    command: [build/cobserve, sentry]
+    healthcheck:
+      <<: *probe
+      test: [CMD, curl, -fsS, http://127.0.0.1:4321/ready]
   read:
     <<: *worker
     user: "1:1"
@@ -133,3 +148,4 @@ volumes:
   example: {}
   collector: {}
   queue: {}
+  sentry: {}

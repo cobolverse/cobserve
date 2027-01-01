@@ -16,3 +16,7 @@ chmod 700 /queue
 chown 1:1 /reader/token
 chown 2:2 /writer/token
 chown 10001:10001 /collector/* /queue /example/token
+if ! test -s /sentry/key; then openssl rand -hex 16 >/sentry/key; fi
+grep -Eq '^[0-9a-f]{32}$' /sentry/key
+chmod 600 /sentry/key
+chown 4:4 /sentry/key

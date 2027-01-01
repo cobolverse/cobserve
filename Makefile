@@ -107,6 +107,10 @@ update-cutlass: ## re-vendor cutlass at its newest commit
 clean: ## remove build output
 	rm -rf build
 
+build/cvproject: tests/property/CVPROJECT.cbl $(LIB_SRC) $(COPYBOOK)
+	@mkdir -p build
+	$(COBC) -x $(COBFLAGS) --debug -I src/copy -o $@ $< $(LIB_SRC)
+
 build/envelope.so: src/transport/envelope.c src/transport/envelope.h
 	@mkdir -p build
 	$(CC) -std=gnu17 -Wall -Wextra -Werror -O2 -fPIC -shared $< -o $@
