@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 host = os.environ.get('PGHOST', '')
-if not host.startswith('/') or ',' in host or os.environ.get('PGHOSTADDR'):
+if not host.startswith('/') or ',' in host or os.environ.get('PGHOSTADDR') or os.environ.get('PGSERVICE'):
     sys.exit('PGHOST must name a local test cluster socket directory')
 name = 'cvtest_' + secrets.token_hex(8)
 base = dict(os.environ, PGDATABASE=name, PGCONNECT_TIMEOUT='2')
@@ -38,12 +38,12 @@ try:
         for job in jobs:
             job.result()
     run(['bash', 'scripts/migrate.sh'])
-    assert sql('SELECT count(*) FROM public.cv_versions') == '1'
-    original = sql('SELECT digest FROM public.cv_versions')
-    sql("UPDATE public.cv_versions SET digest='invalid'")
+    assert sql('SELECT count(*) FROM public.cv_versions WHERE version=1') == '1'
+    original = sql('SELECT digest FROM public.cv_versions WHERE version=1')
+    sql("UPDATE public.cv_versions SET digest='invalid' WHERE version=1")
     run(['bash', 'scripts/migrate.sh'], success=False)
     assert sql('SELECT count(*) FROM cv.retention') == '1'
-    sql("UPDATE public.cv_versions SET digest='" + original + "'")
+    sql("UPDATE public.cv_versions SET digest='" + original + "' WHERE version=1")
     run(['bash', 'scripts/migrate.sh'])
 
     for role, forbidden in {
