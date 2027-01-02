@@ -7,5 +7,6 @@ workers postgres postgres
 workers daemon cv_read
 workers bin cv_ingest
 workers sys cv_ops
+workers sync cv_sentry
 MAP
 echo 'local all all peer map=workers' >"$PGDATA/pg_hba.conf"

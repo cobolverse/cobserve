@@ -4,6 +4,13 @@ Experimental PostgreSQL-backed trace storage and inspection for COBOLverse. This
 
 The ingestion process accepts a restricted, privacy-filtered OTLP/HTTP JSON projection. The read process serves an authenticated search and waterfall UI. The static Pages explorer uses a synthetic cross-language capture and has no live backend connection.
 
+## Sentry events
+
+The optional [Sentry receiver and Events view](docs/SENTRY.md) accept
+single, uncompressed error events from trusted local workloads. Run
+`make sentry-test` for the disposable database suite. Use
+`make sentry-interop` for live cobsentry, Python SDK and browser checks.
+
 ## Current status
 
 GnuCOBOL 3.2 unit, seeded property and mutation tests pass. A local test sent nested COBOL spans through Cobcollect to PostgreSQL and retrieved them through the authenticated API. Java, COBOL and Python trace relationships were also captured. The five Cobserve-specific agent evaluation tasks pass their selfchecks. A fresh Compose database migrated and stored the example spans after health probes were run manually. Automatic Podman health scheduling failed in the test environment, so unattended startup is not yet verified. The approved store specification remains proposed because its full acceptance suite is incomplete. Do not use for production or sensitive data.

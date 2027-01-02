@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Single-threaded HTTP framing and parameter binding for CVROUTE.
+#include "envelope.h"
 #include <arpa/inet.h>
 #include <fcntl.h>
 #if __has_include(<libpq-fe.h>)
@@ -29,11 +30,14 @@ struct request {
   unsigned auths, origins, types, encodings, lengths, transfers;
   long long started;
   int error;
-  bool admitted;
+  bool admitted, events, bad_event_target;
+  size_t declared;
 };
 static char secret[66], allow[RULES + 1], deny[RULES + 1], html[131072];
 static const char *origin, *db;
-static bool ingest;
+static bool ingest, sentry, wrong_project;
+static const char *project;
+static char endpoint[32];
 static volatile sig_atomic_t done;
 static PGconn *conn;
 static PGresult *result;
@@ -119,7 +123,9 @@ static bool connect_db(void) {
                         "connect_timeout", "options", NULL};
   const char *vals[] = {db,
                         getenv("PGHOST"),
-                        ingest ? "cv_ingest" : "cv_read",
+                        sentry   ? "cv_sentry"
+                        : ingest ? "cv_ingest"
+                                 : "cv_read",
                         "2",
                         "-c statement_timeout=2000 -c search_path=pg_catalog "
                         "-c client_encoding=UTF8",
@@ -129,6 +135,18 @@ static bool connect_db(void) {
     lost();
     return false;
   }
+  if (sentry) {
+    PGresult *bind = PQexecParams(conn, "SELECT cv.bind_project($1)", 1, NULL,
+                                  &project, NULL, NULL, 0);
+    bool ok =
+        bind && PQresultStatus(bind) == PGRES_TUPLES_OK && PQntuples(bind) == 1;
+    wrong_project = ok && strcmp(PQgetvalue(bind, 0, 0), "t");
+    PQclear(bind);
+    if (!ok || wrong_project) {
+      lost();
+      return false;
+    }
+  }
   delay = 1;
   return true;
 }
@@ -137,7 +155,20 @@ static void field(char *out, size_t n, const char *s) {
   memset(out, ' ', n);
   memcpy(out, s, k > n ? n : k);
 }
-int CVEXEC(char *sql, char *code) {
+int CVSCAN(struct cv_event *event, char *code) {
+  int status = cv_parse(active->body, active->size, event);
+  char text[4];
+  snprintf(text, sizeof(text), "%03u", (unsigned)status % 1000);
+  memcpy(code, text, 3);
+  return 0;
+}
+static void unpad(char *dest, const char *src, size_t n) {
+  while (n && src[n - 1] == ' ')
+    n--;
+  memcpy(dest, src, n);
+  dest[n] = 0;
+}
+int CVEXEC(char *sql, char *code, const struct cv_event *event) {
   struct request *r = active;
   clear_result();
   if (!connect_db()) {
@@ -147,17 +178,31 @@ int CVEXEC(char *sql, char *code) {
   char query[2049] = {0}, id[33] = {0};
   memcpy(query, sql, 2048);
   memcpy(id, r->id, 32);
-  const char *v[5] = {0};
+  const char *v[6] = {0};
   int count = 0;
   char (*a)[130] = r->args;
   const char *limit = *a[2] ? a[2] : "50";
-  if (r->action == 'I') {
+  char level[8], label[65], trace[33], span[17];
+  if (r->action == 'I' && sentry) {
+    unpad(id, event->id, 32);
+    unpad(level, event->level, 7);
+    unpad(label, event->label, 64);
+    unpad(trace, event->trace, 32);
+    unpad(span, event->span, 16);
+    v[0] = project;
+    v[1] = id;
+    v[2] = level;
+    v[3] = label;
+    v[4] = *trace ? trace : NULL;
+    v[5] = *span ? span : NULL;
+    count = 6;
+  } else if (r->action == 'I') {
     v[0] = r->body;
     v[1] = allow;
     v[2] = deny;
     count = 3;
   }
-  if (r->action == 'S') {
+  if (r->action == 'S' || r->action == 'A') {
     v[0] = a[0];
     v[1] = a[1];
     v[2] = *a[3] ? a[3] : NULL;
@@ -165,7 +210,7 @@ int CVEXEC(char *sql, char *code) {
     v[4] = limit;
     count = 5;
   }
-  if (r->action == 'T' || r->action == 'E') {
+  if (r->action == 'T' || r->action == 'E' || r->action == 'D') {
     v[0] = id;
     count = 1;
     if (r->action == 'T') {
@@ -192,16 +237,19 @@ int CVEXEC(char *sql, char *code) {
   } else if (!PQntuples(result)) {
     if (r->action == 'R')
       memcpy(code, "503", 3);
-    if (r->action == 'E')
+    if (r->action == 'E' || r->action == 'D')
       memcpy(code, "404", 3);
   }
   return 0;
 }
-int CVMORE(char *unused) { (void)unused;return !result || row >= PQntuples(result); }
+int CVMORE(char *unused) {
+  (void)unused;
+  return !result || row >= PQntuples(result);
+}
 int CVNEXT(char *rec) {
   if (CVMORE(rec))
     return 1;
-  const size_t widths[] = {2048, 40, 19, 19};
+  const size_t widths[] = {2048, 50, 19, 19};
   for (int i = 0; i < 4; i++) {
     field(rec, widths[i],
           i < PQnfields(result) ? PQgetvalue(result, row, i) : "");
@@ -219,11 +267,19 @@ static enum MHD_Result argument(void *cls, enum MHD_ValueKind kind,
       "^[1-9][0-9]{0,9}$", "^[1-9][0-9]{0,9}$",
       "^[1-9][0-9]{0,2}$", "^[a-zA-Z0-9_.:/-]{1,128}$",
       "^[0-9a-f]{32}$",    "^[1-9][0-9]{0,18}[.][0-9a-f]{16}$"};
+  if (r->events) {
+    names[3] = "level";
+    patterns[3] = "^(debug|info|warning|error|fatal)$";
+    patterns[4] = "^[1-9][0-9]{0,15}[.][a-f0-9]{32}$";
+  }
   int i = 0;
   while (i < 6 && strcmp(k, names[i]))
     i++;
   if (i == 6 || !v || r->args[i][0] || !matches(v, patterns[i]) ||
-      (i == 4 && strspn(v, "0") == 32) ||
+      (i == 4 && !r->events && strspn(v, "0") == 32) ||
+      (r->events &&
+       (i == 5 || (i == 4 && (strtoull(v, NULL, 10) > 9223372036999999ULL ||
+                              strspn(strchr(v, '.') + 1, "0") == 32)))) ||
       (i == 5 && (strspn(strchr(v, '.') + 1, "0") == 16 ||
                   strtoull(v, NULL, 10) > 9223372036854775807ULL))) {
     r->query = '!';
@@ -239,6 +295,52 @@ static enum MHD_Result argument(void *cls, enum MHD_ValueKind kind,
   }
   return MHD_YES;
 }
+static bool sentry_auth(const char *v) {
+  if (strncmp(v, "Sentry ", 7))
+    return false;
+  v += 7;
+  unsigned seen = 0;
+  for (;;) {
+    while (*v == ' ')
+      v++;
+    const char *end = strchr(v, ',');
+    const char *last = end ? end : v + strlen(v);
+    while (last > v && last[-1] == ' ')
+      last--;
+    const char *eq = memchr(v, '=', last - v);
+    if (!eq || eq + 1 == last)
+      return false;
+    size_t len = last - eq - 1;
+    unsigned mask = 0;
+    if (eq - v == 10 && !memcmp(v, "sentry_key", 10)) {
+      if (len != 32 || CRYPTO_memcmp(eq + 1, secret, 32))
+        return false;
+      mask = 1;
+    } else if (eq - v == 14 && !memcmp(v, "sentry_version", 14)) {
+      if (len != 1 || eq[1] != '7')
+        return false;
+      mask = 2;
+    } else if (eq - v == 13 && !memcmp(v, "sentry_client", 13)) {
+      if (len > 128)
+        return false;
+      for (const char *p = eq + 1; p < last; p++)
+        if (*p < 32 || *p > 126)
+          return false;
+      mask = 4;
+    } else if (eq - v == 16 && !memcmp(v, "sentry_timestamp", 16)) {
+      if (len > 20 || strspn(eq + 1, "0123456789") != len)
+        return false;
+      mask = 8;
+    } else
+      return false;
+    if (mask & seen)
+      return false;
+    seen |= mask;
+    if (!end)
+      return (seen & 3) == 3;
+    v = end + 1;
+  }
+}
 static enum MHD_Result header(void *cls, enum MHD_ValueKind kind, const char *k,
                               const char *v) {
   (void)kind;
@@ -246,26 +348,37 @@ static enum MHD_Result header(void *cls, enum MHD_ValueKind kind, const char *k,
   if (!v)
     v = "";
   r->headers += strlen(k) + strlen(v) + 4;
-  if (!strcasecmp(k, "Authorization")) {
-    if (++r->auths == 1 && strlen(v) == 71 && !memcmp(v, "Bearer ", 7) &&
-        !CRYPTO_memcmp(v + 7, secret, 64))
+  if (sentry && !strcasecmp(k, "X-Sentry-Auth")) {
+    r->auth = ++r->auths == 1 && sentry_auth(v) ? 'Y' : 'N';
+  } else if (!strcasecmp(k, "Authorization") ||
+             (sentry && (!strcasecmp(k, "Cookie") ||
+                         !strcasecmp(k, "Proxy-Authorization")))) {
+    if (++r->auths == 1 && !sentry && strlen(v) == 71 &&
+        !memcmp(v, "Bearer ", 7) && !CRYPTO_memcmp(v + 7, secret, 64))
       r->auth = 'Y';
     else
       r->auth = 'N';
   } else if (!strcasecmp(k, "Origin")) {
-    if (++r->origins != 1 || ingest || strcmp(v, origin))
+    if (++r->origins != 1 || ingest || sentry || strcmp(v, origin))
       r->origin = 'N';
   } else if (!strcasecmp(k, "Content-Type")) {
-    if (++r->types != 1 || (strcasecmp(v, "application/json") &&
-                            strcasecmp(v, "application/json; charset=utf-8") &&
-                            strcasecmp(v, "application/json;charset=utf-8")))
+    if (++r->types != 1 ||
+        (sentry ? strcasecmp(v, "application/x-sentry-envelope")
+                : (strcasecmp(v, "application/json") &&
+                   strcasecmp(v, "application/json; charset=utf-8") &&
+                   strcasecmp(v, "application/json;charset=utf-8"))))
       r->media = 'N';
   } else if (!strcasecmp(k, "Content-Encoding")) {
     if (++r->encodings != 1 || strcasecmp(v, "identity"))
       r->media = 'N';
-  } else if (!strcasecmp(k, "Content-Length"))
+  } else if (!strcasecmp(k, "Content-Length")) {
     r->lengths++;
-  else if (!strcasecmp(k, "Transfer-Encoding")) {
+    if (sentry) {
+      if (!*v || strspn(v, "0123456789") != strlen(v))
+        r->error = 400;
+      r->declared = strtoull(v, NULL, 10);
+    }
+  } else if (!strcasecmp(k, "Transfer-Encoding")) {
     r->transfers++;
     if (strcasecmp(v, "chunked"))
       r->error = 400;
@@ -284,6 +397,20 @@ static void *begin(void *cls, const char *uri, struct MHD_Connection *con) {
     r->error = 414;
   else if (strstr(uri, "%00") || strchr(uri, ' '))
     r->error = 400;
+  else if (sentry) {
+    if (strchr(uri, '?'))
+      r->error = 400;
+    else if (!strcmp(uri, endpoint))
+      r->path[0] = 'X';
+    else if (strcmp(uri, "/live") && strcmp(uri, "/ready"))
+      r->error = 404;
+  } else if (!ingest) {
+    const char *query = strchr(uri, '?');
+    r->bad_event_target =
+        memchr(uri, '%', strcspn(uri, "?")) ||
+        (query && (!query[1] || query[1] == '&' || strstr(query, "&&") ||
+                   query[strlen(query) - 1] == '&'));
+  }
   return r;
 }
 static void end(void *cls, struct MHD_Connection *con, void **ptr,
@@ -293,6 +420,8 @@ static void end(void *cls, struct MHD_Connection *con, void **ptr,
   (void)why;
   struct request *r = *ptr;
   if (r) {
+    if (sentry && r->body)
+      OPENSSL_cleanse(r->body, r->size);
     free(r->body);
     free(r);
     *ptr = NULL;
@@ -303,7 +432,7 @@ static enum MHD_Result respond(struct request *r, struct MHD_Connection *con,
   char error[128];
   const char *data = r->reply;
   size_t len = sizeof(r->reply);
-  if (r->action == 'L' || r->action == 'R')
+  if (r->action == 'L' || r->action == 'R' || (sentry && code >= 400))
     len = 0;
   else if (code >= 400) {
     int rpc = code == 401                  ? 16
@@ -344,7 +473,8 @@ static enum MHD_Result respond(struct request *r, struct MHD_Connection *con,
       "'none'; form-action 'none'");
   MHD_add_response_header(res, "Connection", "close");
   if (code == 401)
-    MHD_add_response_header(res, "WWW-Authenticate", "Bearer");
+    MHD_add_response_header(res, "WWW-Authenticate",
+                            sentry ? "Sentry" : "Bearer");
   if (code == 405)
     MHD_add_response_header(res, "Allow", r->action == 'I' ? "POST" : "GET");
   if (code == 429 || code == 503)
@@ -385,15 +515,16 @@ static enum MHD_Result handle(void *cls, struct MHD_Connection *con,
   if (!r)
     return MHD_NO;
   active = r;
-  if (millis() - r->started >= (ingest ? 4000 : 10000))
+  if (millis() - r->started >= ((ingest || sentry) ? 4000 : 10000))
     r->error = 408;
   if (!r->admitted) {
-    r->mode = ingest ? 'I' : 'Q';
+    r->mode = sentry ? 'X' : ingest ? 'I' : 'Q';
     r->method = !strcmp(method, "GET")    ? 'G'
                 : !strcmp(method, "POST") ? 'P'
                                           : '?';
     r->origin = r->media = 'Y';
-    field(r->path, sizeof(r->path), url);
+    field(r->path, sizeof(r->path),
+          sentry && r->path[0] == 'X' ? "/envelope" : url);
     MHD_get_connection_values(con, MHD_HEADER_KIND, header, r);
     if (!r->types)
       r->media = 'N';
@@ -403,7 +534,11 @@ static enum MHD_Result handle(void *cls, struct MHD_Connection *con,
       r->error = 431;
     if (r->error)
       return respond(r, con, r->error);
-    MHD_get_connection_values(con, MHD_GET_ARGUMENT_KIND, argument, r);
+    r->events = !ingest && !sentry && !strncmp(url, "/api/v1/events", 14);
+    if (r->events && r->bad_event_target)
+      r->query = '!';
+    if (r->query != '!')
+      MHD_get_connection_values(con, MHD_GET_ARGUMENT_KIND, argument, r);
     char tmp[64];
     snprintf(tmp, sizeof(tmp), "%015lld%010lu%010lu%03lu", millis(),
              strtoul(r->args[0], NULL, 10), strtoul(r->args[1], NULL, 10),
@@ -415,14 +550,20 @@ static enum MHD_Result handle(void *cls, struct MHD_Connection *con,
     CVROUTE(r);
     if (status(r) != 100)
       return respond(r, con, status(r));
-    r->body = malloc(MAX_BODY + 1);
+    if (sentry) {
+      if (r->lengths != 1 || r->transfers)
+        return respond(r, con, 400);
+      if (r->declared > EVENT_MAX)
+        return respond(r, con, 413);
+    }
+    r->body = malloc((sentry ? EVENT_MAX : MAX_BODY) + 1);
     if (!r->body)
       return respond(r, con, 503);
     r->admitted = true;
     return MHD_YES;
   }
   if (*size) {
-    if (*size > MAX_BODY - r->size)
+    if (*size > (sentry ? EVENT_MAX : MAX_BODY) - r->size)
       r->error = 413;
     else if (!r->error) {
       memcpy(r->body + r->size, chunk, *size);
@@ -434,49 +575,71 @@ static enum MHD_Result handle(void *cls, struct MHD_Connection *con,
   if (r->error)
     return respond(r, con, r->error);
   r->body[r->size] = 0;
-  if (memchr(r->body, 0, r->size) || !bounded(r->body))
+  if (memchr(r->body, 0, r->size) ||
+      (sentry ? r->size != r->declared : !bounded(r->body)))
     return respond(r, con, 400);
   CVPOST(r);
   return respond(r, con, status(r));
 }
 int CVSERVE(char *mode) {
   ingest = *mode == 'i';
+  sentry = *mode == 's';
   origin = getenv("COBSERVE_ORIGIN");
   const char *target = getenv("COBSQL_DB"), *host = getenv("PGHOST");
   for (char **e = environ; *e; e++)
     if (!strncmp(*e, "COBSERVE_", 9) &&
-        strncmp(*e, "COBSERVE_TOKEN_FILE=", 20) &&
-        strncmp(*e, "COBSERVE_ALLOW_FILE=", 20) &&
-        strncmp(*e, "COBSERVE_DENY_FILE=", 19) &&
-        strncmp(*e, "COBSERVE_ORIGIN=", 16))
+        (sentry ? (strncmp(*e, "COBSERVE_SENTRY_KEY_FILE=", 25) &&
+                   strncmp(*e, "COBSERVE_SENTRY_PROJECT=", 24))
+                : (strncmp(*e, "COBSERVE_TOKEN_FILE=", 20) &&
+                   strncmp(*e, "COBSERVE_ALLOW_FILE=", 20) &&
+                   strncmp(*e, "COBSERVE_DENY_FILE=", 19) &&
+                   strncmp(*e, "COBSERVE_ORIGIN=", 16))))
       return 2;
   if (!target ||
-      strcmp(target,
-             ingest ? "dbname=cv user=cv_ingest" : "dbname=cv user=cv_read") ||
+      strcmp(target, sentry   ? "dbname=cv user=cv_sentry"
+                     : ingest ? "dbname=cv user=cv_ingest"
+                              : "dbname=cv user=cv_read") ||
       !host || *host != '/' || strchr(host, ',') || getenv("PGHOSTADDR") ||
       getenv("PGSERVICE"))
     return 2;
   db = "cv";
-  if (!load(getenv("COBSERVE_TOKEN_FILE"), secret, sizeof(secret), true))
-    return 2;
-  if (secret[64] == '\n')
-    secret[64] = 0;
-  if (!matches(secret, "^[0-9a-f]{64}$") ||
-      !policy(getenv("COBSERVE_ALLOW_FILE"), allow) ||
-      !policy(getenv("COBSERVE_DENY_FILE"), deny))
-    return 2;
-  if (!ingest) {
-    if (!origin || (strcmp(origin, "http://127.0.0.1:8080") &&
-                    !matches(origin, "^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$")))
+  if (sentry) {
+    project = getenv("COBSERVE_SENTRY_PROJECT");
+    if (!project || !matches(project, "^[1-9][0-9]{0,9}$") ||
+        !load(getenv("COBSERVE_SENTRY_KEY_FILE"), secret, 34, true))
       return 2;
-    char *path = realpath("web/index.html", NULL);
-    bool ok = load(path, html, sizeof(html), false);
-    free(path);
-    if (!ok)
+    if (secret[32] == '\n')
+      secret[32] = 0;
+    if (!matches(secret, "^[0-9a-f]{32}$"))
       return 2;
+    snprintf(endpoint, sizeof(endpoint), "/api/%s/envelope/", project);
+    if (!connect_db() && wrong_project)
+      return 2;
+  } else {
+    if (!load(getenv("COBSERVE_TOKEN_FILE"), secret, sizeof(secret), true))
+      return 2;
+    if (secret[64] == '\n')
+      secret[64] = 0;
+    if (!matches(secret, "^[0-9a-f]{64}$") ||
+        !policy(getenv("COBSERVE_ALLOW_FILE"), allow) ||
+        !policy(getenv("COBSERVE_DENY_FILE"), deny))
+      return 2;
+    if (!ingest) {
+      if (!origin ||
+          (strcmp(origin, "http://127.0.0.1:8080") &&
+           !matches(origin, "^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?$")))
+        return 2;
+      char *path = realpath("web/index.html", NULL);
+      bool ok = load(path, html, sizeof(html), false);
+      free(path);
+      if (!ok)
+        return 2;
+    }
   }
   struct sockaddr_in sa = {.sin_family = AF_INET,
-                           .sin_port = htons(ingest ? 4320 : 8080),
+                           .sin_port = htons(sentry   ? 4321
+                                             : ingest ? 4320
+                                                      : 8080),
                            .sin_addr = {.s_addr = htonl(INADDR_LOOPBACK)}};
   signal(SIGTERM, finish);
   signal(SIGINT, finish);
@@ -485,7 +648,7 @@ int CVSERVE(char *mode) {
       MHD_USE_NO_THREAD_SAFETY, 0, NULL, NULL, handle, NULL,
       MHD_OPTION_SOCK_ADDR, &sa, MHD_OPTION_CONNECTION_LIMIT, 16u,
       MHD_OPTION_CONNECTION_MEMORY_LIMIT, (size_t)32768,
-      MHD_OPTION_CONNECTION_TIMEOUT, ingest ? 4u : 10u,
+      MHD_OPTION_CONNECTION_TIMEOUT, (ingest || sentry) ? 4u : 10u,
       MHD_OPTION_STRICT_FOR_CLIENT, 1, MHD_OPTION_NOTIFY_COMPLETED, end, NULL,
       MHD_OPTION_URI_LOG_CALLBACK, begin, NULL, MHD_OPTION_END);
   if (!server)

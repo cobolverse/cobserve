@@ -91,7 +91,15 @@ architecture:
 
 # Public interfaces. Changing a stable one is a breaking change: it needs a
 # spec in specs/proposed/, the owners' approval and a major version bump.
-interfaces: []  # Experimental interfaces remain under approved proposals.
+interfaces:
+  - name: sentry-ingest
+    kind: api
+    spec: specs/implemented/sentry-ingest/SPEC.md
+    stability: experimental
+  - name: sentry-read
+    kind: api
+    spec: specs/implemented/sentry-ingest/SPEC.md
+    stability: experimental
 
 quality:
   warnings_are_errors: true      # cobc -Wall -Werror

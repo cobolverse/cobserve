@@ -29,10 +29,10 @@ setup: ## check the toolchain, install what's missing (idempotent)
 
 build: $(BIN) ## compile build/cobserve
 
-$(BIN): $(APP_SRC) $(LIB_SRC) $(COPYBOOK) build/transport.o src/app/CVROUTE.cbl
-	$(COBC) -x $(COBFLAGS) -I src/copy -o $@ $(APP_SRC) src/app/CVROUTE.cbl $(LIB_SRC) build/transport.o -lmicrohttpd -lpq -lcrypto
+$(BIN): $(APP_SRC) $(LIB_SRC) $(COPYBOOK) build/transport.o build/envelope.o src/app/CVROUTE.cbl
+	$(COBC) -x $(COBFLAGS) -I src/copy -o $@ $(APP_SRC) src/app/CVROUTE.cbl $(LIB_SRC) build/transport.o build/envelope.o -lmicrohttpd -lpq -lcrypto
 
-build/transport.o: src/transport/transport.c
+build/%.o: src/transport/%.c src/transport/envelope.h
 	@mkdir -p build
 	$(CC) -std=gnu17 -Wall -Wextra -Werror -O2 -c $< -o $@
 
@@ -106,6 +106,21 @@ update-cutlass: ## re-vendor cutlass at its newest commit
 
 clean: ## remove build output
 	rm -rf build
+
+build/cvproject: tests/property/CVPROJECT.cbl $(LIB_SRC) $(COPYBOOK)
+	@mkdir -p build
+	$(COBC) -x $(COBFLAGS) --debug -I src/copy -o $@ $< $(LIB_SRC)
+
+build/envelope.so: src/transport/envelope.c src/transport/envelope.h
+	@mkdir -p build
+	$(CC) -std=gnu17 -Wall -Wextra -Werror -O2 -fPIC -shared $< -o $@
+
+.PHONY: sentry-test sentry-interop
+sentry-test: build ## disposable PostgreSQL and loopback Sentry integration
+	PATH="$$(pg_config --bindir):$$PATH" $(PYTHON) tests/integration/sentry.py
+
+sentry-interop: build ## also exercise cobsentry, sentry-sdk and Chromium
+	PATH="$$(pg_config --bindir):$$PATH" $(PYTHON) tests/integration/sentry.py --interop
 
 .PHONY: replay site-test integration
 replay: ## compare 5000 GnuCOBOL replay states with cobgl (Node 24)
