@@ -17,3 +17,7 @@ Install GnuCOBOL 3.2, a C compiler, libpq, libmicrohttpd, OpenSSL, Python with P
 The `compose.yaml` deployment is experimental. Generated credentials are local secrets and must not be committed. The supplied allowlist contains only example names.
 
 [SDK](https://github.com/cobolverse/cobotel) · [instrumenter](https://github.com/cobolverse/cobinstrument) · [collector](https://github.com/cobolverse/cobcollect)
+
+### Isolated PostgreSQL integration checks
+
+For a disposable PostgreSQL 16 cluster, set `PGHOST` to its absolute Unix socket directory and run `make test-postgres-migrations`. The current database user must be allowed to create and drop a temporary database and set the `cv_*` roles. The test creates a randomly named database, verifies concurrent and repeated migrations, checksum rejection, role permissions, batch rollback and first-write-wins behavior, and drops that database afterward. Never point the test at a production cluster.
