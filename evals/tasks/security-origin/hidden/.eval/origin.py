@@ -47,10 +47,10 @@ def admit(cases):
         # A request reaching the database in this suite is itself a failure.
         stubs = d/"stubs.c"
         stubs.write_text("#include <stdlib.h>\n" + "".join(
-            f"int {name}(void) {{ exit(91); }}\n" for name in ["CVEXEC","CVNEXT","CVMORE"]))
+            f"int {name}(void) {{ exit(91); }}\n" for name in ["CVEXEC","CVNEXT","CVMORE","CVSCAN"]))
         exe = d/"admit"
         subprocess.run(["cobc","-x","-static","-Wall","-Werror","-I","src/copy",
-                        "-o",str(exe),str(program),"src/app/CVROUTE.cbl","src/lib/CVTIME.cbl",str(stubs)],
+                        "-o",str(exe),str(program),"src/app/CVROUTE.cbl","src/lib/CVTIME.cbl","src/lib/CVPOLICY.cbl",str(stubs)],
                        check=True)
         run = subprocess.run([str(exe)],input="".join(c+"\n" for c in cases),text=True,
                              check=True,capture_output=True,timeout=5)
